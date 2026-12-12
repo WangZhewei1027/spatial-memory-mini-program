@@ -27,6 +27,7 @@ function buildInitialState() {
     ...initialRecognitionState(),
     _disposed: false,
     _retrievalPaused: false,
+    _sceneVps: null,
     nodeIdCounter: 0,
     nodeList: [], // [{ assetId, node, billboardEl, trs, billboardTrs, type, bucket, bornAt, audioRefs, videoRefs, imageRefs, modelAnim? }]
     // 音频节点子列表（audioRefs 非空的 entry），由 queue 在注册/销毁时维护，
@@ -257,6 +258,10 @@ Component({
               ? "请缓慢左右移动手机，建立空间定位…"
               : "正在启动 AR 相机…",
         });
+      if (this._sceneVps && (state === "tracking" || state === "trackingrestored")) {
+        this._sceneVps.trackingChanged(state === "trackingrestored");
+        return;
+      }
       this.triggerEvent("renderstatus", {
         state,
         message: message || "",

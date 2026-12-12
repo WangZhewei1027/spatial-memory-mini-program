@@ -1,0 +1,67 @@
+page { background: #1f1f1f; color: #ebeeeb; }
+.vps-page { max-width: 1000rpx; margin: auto; padding: 0 32rpx 64rpx; }
+.page-navigation { display: flex; align-items: center; margin-bottom: 24rpx; }
+.vps-page .page-back { margin: 0; padding: 0 16rpx 0 0; min-height: 32px; line-height: 32px; width: auto; background: transparent; color: #e5eee5; }
+.header, .connection, .card, .measurement, .data-row, .reference-form, .reference-form label, .repeat {
+  display: flex; flex-direction: column;
+}
+.header { gap: 8rpx; }
+.title { font-size: 48rpx; font-weight: 600; }
+.subtitle, .hint, .address, .note, .metrics { color: #b1b9b1; }
+.subtitle, .hint { font-size: 26rpx; line-height: 1.55; }
+.connection { margin: 24rpx 0 34rpx; gap: 5rpx; }
+.connection-state { display: flex; align-items: center; gap: 12rpx; font-size: 26rpx; }
+.light { width: 14rpx; height: 14rpx; background: #d29f5f; border-radius: 50%; }
+.light.online { background: #95cf98; }
+.address { margin-left: 26rpx; font-size: 24rpx; }
+.card { margin: 18rpx 0; padding: 28rpx; gap: 18rpx; background: #2a2c2a; border-radius: 24rpx; }
+.card-heading { font-size: 33rpx; font-weight: 600; }
+.actions, .reference-toggle, .session { display: flex; align-items: center; gap: 16rpx; }
+.vps-page button { min-height: 80rpx; margin: 0; box-sizing: border-box; padding: 0 20rpx; font-size: 28rpx; line-height: 80rpx; border-radius: 14rpx; }
+.vps-page button::after { border: 0; }
+.actions button { flex: 1; }
+.primary { background: #b6d9b5; color: #182418; }
+.secondary { background: #394239; color: #e2f0e2; }
+.vps-page button[disabled] { background: #383c38; color: #8b938b; }
+.vps-page .link { align-self: flex-start; width: auto; padding: 0 6rpx; background: transparent; color: #c2dec1; }
+.vps-page .reference-toggle { width: 100%; justify-content: space-between; background: transparent; padding: 0; color: #c4d1c4; font-size: 25rpx; }
+.reference-form { gap: 18rpx; }
+.reference-form label { gap: 8rpx; font-size: 24rpx; color: #cad3ca; }
+.reference-form input { height: 76rpx; padding: 0 16rpx; background: #1f231f; border: 1rpx solid #5a645a; border-radius: 8rpx; color: white; font-size: 28rpx; }
+.vps-page .upload, .vps-page .sample-button { width: 100%; }
+.preview { width: 100%; height: 250rpx; border-radius: 10rpx; background: #202320; }
+.note, .metrics, .session { font-size: 24rpx; line-height: 1.6; }
+.session { flex-wrap: wrap; justify-content: space-between; color: #c3d6c3; }
+.notice { margin: 18rpx 0; padding: 20rpx 26rpx; border-radius: 14rpx; background: #333d34; font-size: 27rpx; }
+.issue { color: #f4c79c; background: #3b3028; }
+.measurement { gap: 8rpx; padding: 24rpx; border-radius: 12rpx; background: #333e34; font-size: 25rpx; }
+.distance { font-size: 34rpx; font-weight: 600; color: #e2f2e1; }
+.data-row { gap: 4rpx; font-size: 24rpx; color: #b1b9b1; }
+.data-row text + text { color: #edf0ed; font-size: 27rpx; }
+.pass { color: #b3d8b4; }
+.miss { color: #f4c79c; }
+.repeat { gap: 12rpx; }
+
+.live-header { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.live-header > text { font-size: 24rpx; text-align: right; }
+.live-status { color: #c2ccc3; }
+.vps-page .live-button { width: 100%; }
+
+.finder {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+  overflow: hidden; background: #101412; color: white;
+}
+.ar-viewport { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.finder-hud { position: absolute; left: 20rpx; right: 20rpx; padding: 20rpx 24rpx; border-radius: 18rpx; background: rgba(16, 23, 20, .91); color: white; }
+.finder-line, .finder-actions { display: flex; align-items: center; }
+.finder-line, .finder-actions { justify-content: space-between; }
+.finder-status { font-size: 30rpx; line-height: 42rpx; font-weight: 600; }
+.finder-count, .finder-details { color: #d6ded8; font-size: 22rpx; line-height: 34rpx; }
+.finder-message { margin-top: 6rpx; color: #f1d8b9; font-size: 25rpx; white-space: normal; line-height: 36rpx; }
+.finder-details { margin-top: 12rpx; }
+.finder-details > cover-view { white-space: normal; line-height: 34rpx; }
+.finder-details .finder-baseline { color: #b7dfba; line-height: 56rpx; }
+.finder-actions { margin-top: 14rpx; }
+.finder-details-button, .finder-stop { border-radius: 10rpx; padding: 0 24rpx; font-size: 25rpx; line-height: 70rpx; text-align: center; }
+.finder-details-button { background: #36403a; color: #ecf3ee; }
+.finder-stop { background: #d7e8d8; color: #1e3023; }

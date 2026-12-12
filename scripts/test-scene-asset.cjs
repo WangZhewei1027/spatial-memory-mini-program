@@ -687,6 +687,82 @@ async function main() {
     console.log("PASS schema 7 four-level groups, empty/invalid data, concurrent load, immediate cancellation, retry and initialization failure cleanup");
   }
 
+  // Reuse the QR loader and composition player while delaying the GPU readback
+  // and HTTP independently, as they are on a moving phone.
+  {
+    const manifest = compositionManifest();
+    manifest.vps = { versionId: "office-r1", calibration: {
+      origin: [2, 3, 4], xAxis: [1, 0, 0], up: [0, -1, 0], metersPerUnit: 2,
+    } };
+    const pose = [[1, 0, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0]];
+    const requests = [];
+    const loader = makeLoader(makeWx(), {
+      "utils/backend.ts": {
+        fetchScenePreview: async () => ({ statusCode: 200, data: manifest }),
+        locateSceneVpsFrame(scene, org, version, frame, params, onTask) {
+          assert.deepEqual([scene, org, version], ["dance", "team", "office-r1"]);
+          assert.ok(params.fx > 0 && frame.width === 100);
+          return new Promise(resolve => {
+            const request = { resolve, aborted: false };
+            requests.push(request); onTask({ abort: () => { request.aborted = true; } });
+          });
+        },
+      },
+      "lib/three-runtime/viewport-frame.js": { ViewportFrameReader: class {
+        begin() { this.width = this.height = 100; return null; }
+        poll() { return new ArrayBuffer(40000); }
+        cancel() {} dispose() {}
+      } },
+    });
+    const { THREE: T } = loader.lib("three-runtime/runtime");
+    const camera = new T.PerspectiveCamera(60, 1, 0.01, 100);
+    camera.position.set(10, 20, 30); camera.updateMatrixWorld();
+    const methods = loader.load(path.join(root, "components/xr-start/assets/index.js"))({ buckets: {} });
+    const preview = loader.load(path.join(root, "components/xr-start/scene-preview.js"));
+    const host = { ...methods, ...preview, data: { sceneId: "dance", sceneOrganizationId: "team" },
+      _runtime: { camera, gl: {}, canvas: { width: 100, height: 100 }, session: { isTracking: () => false } },
+      _scenePreviewMode: true, _modelCache: fakeCache(T), nodeList: [], _contentEpoch: 1, _arReady: true,
+      _allowedAssetIds: new Set(), shadowRoot: new T.Group(), retrievalMode: "gps",
+      getCamTransform: () => camera, triggerEvent() {},
+    };
+    await host._beginScenePreview();
+    assert.equal(host._scenePreviewState, "localizing");
+    assert.equal(host.placeScenePreview(), false);
+    host._tickScenePreview();
+    camera.position.set(22, 20, 30); camera.updateMatrixWorld();
+    host._tickScenePreview();
+    await flush();
+    assert.equal(host.nodeList.length, 0);
+    requests[0].resolve(pose); await flush();
+    const player = host._mountedScenePreviewPlayer;
+    assert.ok(player && player.state === "playing");
+    assert.equal(host.nodeList.length, 1);
+    assert.deepEqual(Array.from(player.root.position.toArray()), [12, 14, 22], "paired capture pose, origin and metric scale");
+    assert.deepEqual(Array.from(player.root.scale.toArray()), [1, 1, 1], "authored geometry stays metric");
+    function nextQuery() {
+      const now = Date.now() + 6000;
+      host._tickScenePreview(now); host._tickScenePreview(now + 20);
+      return requests.at(-1);
+    }
+    nextQuery().resolve(null); await flush();
+    assert.equal(player.state, "playing", "VPS miss keeps SLAM rendering and media playback");
+    const stale = nextQuery();
+    host._sceneVps.trackingChanged(false);
+    assert.ok(stale.aborted); assert.equal(player.root.visible, false); assert.equal(player.state, "paused");
+    const fresh = nextQuery();
+    stale.resolve(pose); await flush(); assert.equal(player.root.visible, false);
+    fresh.resolve(pose); await flush();
+    assert.equal(host._mountedScenePreviewPlayer, player); assert.equal(player.root.visible, true);
+    assert.equal(player.state, "playing"); assert.equal(player.root.position.x, 24);
+    player.pause(); host._sceneVps.trackingChanged(false); nextQuery().resolve(pose); await flush();
+    assert.equal(player.state, "paused", "manual pause survives relocalization");
+    const late = nextQuery(); host._cancelScenePreview();
+    assert.equal(late.aborted, true); late.resolve(pose); await flush();
+    assert.equal(host._scenePreviewState, null);
+    host._destroyNode(host.nodeList[0]); assert.equal(host._modelCache.stats.live, 0);
+    console.log("PASS mapped QR scene, capture pairing, metric placement, SLAM loss and late fix isolation");
+  }
+
   // QR preview uses the real composition player and the same mounting/disposal code.
   {
     let response = { statusCode: 200, data: compositionManifest() };
@@ -709,7 +785,7 @@ async function main() {
     let now = 0;
     const tick = (frames) => { for (let i = 0; i < frames; i++) host._tickScenePreview(now += 100); };
     await host._beginScenePreview();
-    assert.deepEqual(calls[0], ["dance", "team"]);
+    assert.deepEqual(calls[0], ["dance", "team", true]);
     assert.equal(host.placeScenePreview(now), false, "no placement before a valid camera frame");
     tick(100); assert.equal(host.nodeList.length, 0, "waiting ten seconds never places automatically");
     assert.equal(states.at(-1).state, "placeable");

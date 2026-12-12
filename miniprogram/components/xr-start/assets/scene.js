@@ -36,6 +36,7 @@ module.exports = {
         this._destroyNode(entry);
       }
       if (this._scenePreviewMode) {
+        this._sceneVps?.dispose();
         reportError("scene.preview", message || "场景媒体播放失败", { assetId: asset?.id });
         this._scenePreviewPlaced = false;
         this._scenePreviewStatus("error", message || "场景媒体播放失败，请重试");
@@ -45,19 +46,23 @@ module.exports = {
     if (this._mountedScenePreviewPlayer === player && ["playing", "paused", "ended"].includes(state))
       this.triggerEvent("sceneplayback", { state });
   },
-  _mountScenePlayer(asset, player) {
+  _mountScenePlayer(asset, player, rootMatrix) {
     const camera = this.getCamTransform();
     if (!camera || !this._isAssetPlacementCurrent(asset)) { player.dispose(); return false; }
-    const forward = camera.getWorldDirection(new THREE.Vector3());
-    forward.y = 0;
-    if (forward.lengthSq() < 1e-8) forward.set(0, 0, -1);
-    forward.normalize();
-    const phonePosition = camera.getWorldPosition(new THREE.Vector3());
-    const placement = scenePlacementFromCamera(phonePosition.toArray(), forward.toArray(), player.viewerPosition);
     const root = player.root;
-    // Match the saved Web viewer position while keeping the authored ground level.
-    root.position.fromArray(placement.position);
-    root.rotation.set(0, placement.yaw, 0);
+    if (rootMatrix) {
+      rootMatrix.decompose(root.position, root.quaternion, root.scale);
+    } else {
+      const forward = camera.getWorldDirection(new THREE.Vector3());
+      forward.y = 0;
+      if (forward.lengthSq() < 1e-8) forward.set(0, 0, -1);
+      forward.normalize();
+      const phonePosition = camera.getWorldPosition(new THREE.Vector3());
+      const placement = scenePlacementFromCamera(phonePosition.toArray(), forward.toArray(), player.viewerPosition);
+      // Match the saved Web viewer position while keeping the authored ground level.
+      root.position.fromArray(placement.position);
+      root.rotation.set(0, placement.yaw, 0);
+    }
     if (!this._wouldSurvive(root.position, "scene")) { player.dispose(); return false; }
     this.shadowRoot.add(root);
     const entry = this._registerNode(asset.id, root, null, {

@@ -23,4 +23,8 @@
   <view wx:else class="tab-message">
     <text>暂无浏览记录</text>
   </view>
+  <navigator wx:if="{{showOfficeVps}}" class="vps-entry" url="/pages/office-vps/office-vps" hover-class="history-row-pressed">
+    <text>办公室 VPS 定位测试</text>
+    <view class="list-arrow" aria-hidden="{{true}}"></view>
+  </navigator>
 </view>

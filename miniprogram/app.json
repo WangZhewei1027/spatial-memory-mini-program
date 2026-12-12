@@ -2,6 +2,7 @@
   "pages": [
     "pages/index/index",
     "pages/me/me",
+    "pages/office-vps/office-vps",
     "pages/entry/entry",
     "pages/ar/ar",
     "pages/scene/scene"

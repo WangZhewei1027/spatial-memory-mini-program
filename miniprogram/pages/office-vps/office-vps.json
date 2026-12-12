@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "办公室 VPS 定位测试",
+  "usingComponents": { "office-vps-ar": "/components/office-vps-ar/index" },
+  "navigationStyle": "custom",
+  "navigationBarBackgroundColor": "#1f1f1f",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#1f1f1f"
+}

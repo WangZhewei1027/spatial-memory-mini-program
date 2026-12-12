@@ -28,7 +28,7 @@ function formatViewedAt(timestamp: number): string {
 
 Page({
   _refreshingNames: false,
-  data: { history: [] as HistoryItem[] },
+  data: { history: [] as HistoryItem[], showOfficeVps: wx.getAccountInfoSync().miniProgram.envVersion === "develop" },
 
   onShow() {
     this.refreshHistory();

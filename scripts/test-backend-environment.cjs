@@ -116,6 +116,29 @@ async function main() {
     console.log(`PASS ${env}: all data APIs and recognition use ${base}`);
   }
 
+  {
+    let echo = "correct";
+    const { backend } = loadBackend("trial", options => {
+      const url = new URL(options.url);
+      assert.equal(url.origin, "https://www.spatialmemory.online");
+      assert.equal(url.pathname, "/api/miniapp/scenes/localize");
+      assert.equal(url.searchParams.get("version_id"), "map-r1");
+      assert.equal(options.header["Content-Type"], "application/octet-stream");
+      assert.deepEqual(Array.from(new Uint8Array(options.data)), [77, 149]);
+      options.success({ statusCode: 200, data: { ok: true,
+        frame_id: echo === "frame" ? "stale" : url.searchParams.get("frame_id"),
+        version_id: echo === "map" ? "map-r2" : "map-r1",
+        map_from_camera: [[1,0,0,0], [0,1,0,0], [0,0,1,0]],
+      } });
+    }, "ios");
+    const send = () => backend.locateSceneVpsFrame("scene", "org", "map-r1",
+      { width: 2, height: 1, data: Uint8Array.from([255,0,0,255,0,254,0,255]).buffer },
+      { fx: 2, fy: 2, cx: 1, cy: 0.5 }, () => {});
+    assert.equal((await send()).length, 3);
+    for (echo of ["frame", "map"]) await assert.rejects(send(), /定位结果/);
+    console.log("PASS VPS frames use the normal backend, packed luma and matching map/frame IDs");
+  }
+
   const { backend, calls } = loadBackend("develop", true);
   await assert.rejects(backend.submitActivityRecord({ placement_id: "placement" }), /unavailable/);
   assert.equal(calls.length, 2, "failed local writes must not retry against production");

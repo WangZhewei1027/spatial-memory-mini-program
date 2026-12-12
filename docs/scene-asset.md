@@ -12,10 +12,18 @@ GPS、巨大模型、商户及识别点接口返回地图 Placement，返回值�
 
 管理端 Scene 编辑器的二维码与地图合集共享微信生成和 OSS 缓存流程。入口为 `pages/index/index?organizationId=<teamId>&sceneId=<sceneId>`。扫码或从主页选择公共场景时，小程序先记录入口，再打开 `pages/scene/scene`。Scene 不请求 GPS。已打开的场景可在「我」的浏览记录中再次打开；直接调试无参数的 Scene 页面也可恢复最近的 Scene。
 
-预览页调用 `POST /api/miniapp/scenes/preview`，请求 `{ scene_id, organization_id }`。接口校验团队归属、团队和场景的归档状态，返回不可缓存的当前场景。已归档 Scene 的独立预览不可用。未保存的本地编辑不会进入预览。
+预览页调用 `POST /api/miniapp/scenes/preview`，请求 `{ scene_id, organization_id, supports_vps: true }`。接口校验团队归属、团队和场景的归档状态，返回不可缓存的当前场景。已归档 Scene 的独立预览不可用。未保存的本地编辑不会进入预览。
+
+绑定 VPS 地图的场景在清单顶层返回 `vps: { versionId, calibration: { origin, up, xAxis, metersPerUnit } }`。手机验证地图版本和当前帧编号，首次匹配成功时在地图中自动放置并播放演出。校正采用取图时同一 VisionKit 会话的相机位姿与投影，场景内的长度按米保持。
+
+- 手机向同一后端的 `POST /api/miniapp/scenes/localize` 发送灰度帧、内参、帧编号、团队、场景与地图版本。成功响应的 `map_from_camera` 为 COLMAP 相机到地图的 3×4 行主序变换，地图检索和特征匹配由服务端完成。
+- 首次寻找间隔约为上次响应后 1.2 秒；已定位后约 4.5 秒校正一次。短暂 VPS 失配时微信本地追踪继续更新视角。SLAM 失去追踪时隐藏场景、暂停演出；再次定位后恢复先前播放状态。退出页面释放采样缓冲和进行中的请求。
+- 地图标定中的 `origin` 是场景原点在重建坐标系中的位置，`up` 是场景 +Y，`xAxis` 提供 +X 方向，+Z 为 +X 与 +Y 的叉积。米制比例在两套坐标系的边界使用一次。
+
+未绑定 VPS 地图的场景沿用手动放置。
 
 - 场景模型、文字与媒体占位对象准备后，获得有效相机帧即启用「放置场景」按钮。只有点击才显示整场，不再等待两秒自动放置。
-- 显示时取 SLAM 相机的位置与水平朝向，用共享 Scene Core 的 `scenePlacementFromCamera` 对齐场景的 `content.viewerPosition`。缺省观看位置为 `(0, 1.5, 2)` 米，对应场景原点在手机前方 2 米、下方 1.5 米；QR、GPS 和识别点触发的 Scene 使用同一基准。Web 保存自定义观看位置后，下次加载按同一位置参数放置，实例局部坐标不变。1.5 米是约定的观看高度，不是设备实测地面；Scene 放置后留在 SLAM 世界空间，不使用平面 hitTest。
+- 显示时取 SLAM 相机的位置与水平朝向，用共享 Scene Core 的 `scenePlacementFromCamera` 对齐场景的 `content.viewerPosition`。缺省观看位置为 `(0, 1.5, 2)` 米，对应场景原点在手机前方 2 米、下方 1.5 米；手动放置、GPS 和识别点触发的 Scene 使用同一基准。Web 保存自定义观看位置后，下次加载按同一位置参数放置，实例局部坐标不变。1.5 米是约定的观看高度，不是设备实测地面；Scene 放置后留在 SLAM 世界空间，不使用平面 hitTest。
 - 点击时若相机帧已超过 250ms，等待新相机画面，等新帧后可再次点击。隐藏页面、AR 错误、重试或卸载会取消加载并释放迟到的资源。
 - 画布占满页面，悬浮按钮显示加载 / 定位 / 放置 / 重试状态。放置后显示两个圆形图标按钮，用于切换播放/暂停，以及从头播放。纯音频或出场后没有可点击内容时仍可操作。错误通过临时提示展示，空场景不会占用播放容量。
 

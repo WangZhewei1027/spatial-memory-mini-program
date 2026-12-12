@@ -1,0 +1,1 @@
+<canvas id="office-ar-canvas" type="webgl2" class="camera" bindwebglcontextlost="onContextLost" />

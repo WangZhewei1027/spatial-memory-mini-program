@@ -1,0 +1,114 @@
+<view wx:if="{{streaming}}" class="finder">
+  <office-vps-ar wx:if="{{mountAR}}" class="ar-viewport" id="vps-ar" data-run="{{streamRun}}"
+    bind:arready="arReady" bind:artracking="arTracking" bind:arerror="arError" />
+  <cover-view class="finder-hud" style="bottom:{{bottomInset}}px;">
+    <cover-view class="finder-line">
+      <cover-view class="finder-status">{{streamStatus}}</cover-view>
+      <cover-view wx:if="{{streamCount}}" class="finder-count">{{streamGood}} / {{streamCount}} 帧定位成功</cover-view>
+    </cover-view>
+    <cover-view wx:if="{{streamProblem}}" class="finder-message">{{streamProblem}}</cover-view>
+    <cover-view wx:if="{{detailsOpen}}" class="finder-details">
+      <cover-view wx:if="{{streamCenter}}">最近 VPS 位置　{{streamCenter}}</cover-view>
+      <cover-view wx:if="{{streamForward}}">最近 VPS 朝向　{{streamForward}}</cover-view>
+      <cover-view wx:if="{{streamMetrics}}">{{streamSize}} · {{streamMetrics}}</cover-view>
+      <cover-view wx:if="{{streamLastTime}}">上次成功 {{streamLastTime}}</cover-view>
+      <cover-view wx:if="{{streamTransportErrors}}">请求异常 {{streamTransportErrors}} 次</cover-view>
+      <cover-view wx:if="{{streamError}}">参考点偏差 {{streamError}}</cover-view>
+      <cover-view wx:if="{{streamDelta}}">同点位置变化 {{streamDelta}}</cover-view>
+      <cover-view wx:if="{{streamCenter && reprojection && !baselineText}}" class="finder-baseline" bindtap="freezeStreamPoint">记录当前同点基准</cover-view>
+      <cover-view wx:if="{{baselineText}}" class="finder-baseline" bindtap="clearBaseline">清除同点基准</cover-view>
+      <cover-view wx:if="{{!streamCount && !streamTransportErrors}}">等待首帧定位结果</cover-view>
+    </cover-view>
+    <cover-view class="finder-actions">
+      <cover-view class="finder-details-button" bindtap="toggleDetails" aria-role="button">{{detailsOpen ? '收起详情' : '定位详情'}}</cover-view>
+      <cover-view class="finder-stop live-button" bindtap="stopStream" aria-role="button">停止实时定位</cover-view>
+    </cover-view>
+  </cover-view>
+</view>
+<view wx:else class="vps-page">
+  <view class="page-navigation" style="padding-top:{{headerTop}}px; height:{{headerHeight}}px;">
+    <button class="page-back" bindtap="leavePage" aria-label="返回">‹ 返回</button>
+  </view>
+  <view class="header">
+    <text class="title">办公室稀疏地图</text>
+    <text class="subtitle">GoPro 360 · 2026 年 12 月 3 日</text>
+  </view>
+  <view class="connection">
+    <view class="connection-state"><view class="light {{ready ? 'online' : ''}}"></view><text>{{serviceState}}</text></view>
+    <text wx:if="{{endpoint}}" class="address" selectable>{{endpoint}}</text>
+    <button wx:if="{{endpoint && (!ready || !hasSample)}}" class="link" bindtap="connect" disabled="{{busy || streaming}}">{{ready ? '刷新样本' : '重新连接'}}</button>
+  </view>
+
+  <block wx:if="{{endpoint}}">
+    <view class="card live-card">
+      <view class="live-header"><view class="card-heading">实时相机定位</view><text class="{{streamCenter ? 'pass' : 'live-status'}}">{{streamStatus}}</text></view>
+      <text class="hint">对准中间的会议桌，把桌旁的门框或书架也拍进去。定位后，绕桌移动，观察方块底面是否始终贴在桌面同一处。</text>
+      <button class="reference-toggle" bindtap="toggleReference">
+        <text>{{referenceText ? '已填写独立参考点' : '独立参考点（选填）'}}</text><text>{{referenceOpen ? '收起' : '展开'}}</text>
+      </button>
+      <view wx:if="{{referenceOpen}}" class="reference-form">
+        <text class="hint">将镜头中心放到已独立标定的点，填入它在本地图中的 X、Y、Z。录入实测比例可换算为米。</text>
+        <label><text>参考 X，Y，Z（地图单位）</text><input type="text" value="{{referenceText}}" bindinput="editReference" disabled="{{busy || streaming}}" placeholder="例如 1.25, -0.80, 2.10" /></label>
+        <label><text>米 / 地图单位（选填）</text><input type="digit" value="{{scaleText}}" bindinput="editScale" disabled="{{busy || streaming}}" placeholder="填入已标定的比例" /></label>
+      </view>
+      <button class="primary live-button" disabled="{{busy}}" bindtap="startStream">开始实时定位</button>
+      <text wx:if="{{streamProblem}}" class="miss">{{streamProblem}}</text>
+      <button wx:if="{{streamSettings}}" class="link" open-type="openSetting">打开微信设置</button>
+      <view wx:if="{{streamCount || streamTransportErrors}}" class="session">
+        <text>定位成功 {{streamGood}} / {{streamCount}} 帧</text><text wx:if="{{streamTransportErrors}}">请求异常 {{streamTransportErrors}}</text>
+        <text wx:if="{{streamLastTime}}">上次成功 {{streamLastTime}}</text>
+      </view>
+    </view>
+    <view class="card">
+      <view class="card-heading">单张照片定位</view>
+      <text class="hint">在办公室用后置主摄 1× 拍摄固定物体，尽量包含不同距离的桌椅、门框或书架。</text>
+      <view class="actions">
+        <button class="primary" bindtap="choosePhoto" data-source="camera" disabled="{{busy || streaming}}">拍照</button>
+        <button class="secondary" bindtap="choosePhoto" data-source="album" disabled="{{busy || streaming}}">从相册选择</button>
+      </view>
+      <image wx:if="{{photo}}" class="preview" src="{{photo}}" mode="aspectFit" />
+      <block wx:if="{{photo}}">
+        <button class="upload primary" bindtap="locatePhoto" disabled="{{busy || streaming || photoDone}}">{{photoDone ? '这张照片已测试' : '上传并定位这张照片'}}</button>
+        <text class="note">照片将发送到上方显示的本机服务。</text>
+      </block>
+      <view wx:if="{{totalLive}}" class="session"><text>本次现场定位</text><text>{{acceptedLive}} / {{totalLive}} 成功 · {{successRate}}</text></view>
+    </view>
+
+    <view class="card replay">
+      <view class="card-heading">用参考样本测试</view>
+      <text class="hint">用一张未参与建图的同视频照片跑完整定位，将结果与相邻建图位姿的插值比较。</text>
+      <button wx:if="{{hasSample}}" class="secondary sample-button" disabled="{{busy || streaming}}" bindtap="locateSample">运行参考样本</button>
+      <text wx:elif="{{ready}}" class="note">本机服务尚未提供参考照片。</text>
+    </view>
+  </block>
+
+  <view wx:if="{{working || problem}}" id="vps-status" class="notice {{problem ? 'issue' : ''}}" aria-live="polite">
+    <text>{{problem || working}}</text>
+    <button wx:if="{{needsSettings}}" class="link" open-type="openSetting">打开微信设置</button>
+  </view>
+  <view wx:if="{{resultTitle}}" id="vps-result" class="card result">
+    <view class="card-heading {{accepted ? 'pass' : 'miss'}}">{{resultTitle}}</view>
+    <image wx:if="{{samplePhoto}}" class="preview" src="{{samplePhoto}}" mode="aspectFit" />
+    <text wx:if="{{resultDetail}}" class="hint">{{resultDetail}}</text>
+    <block wx:if="{{accepted}}">
+      <view wx:if="{{referenceError}}" class="measurement">
+        <text>{{referenceLabel}} · 位置偏差</text><text class="distance">{{referenceError}}</text>
+        <text wx:if="{{angleError}}">姿态角偏差 {{angleError}}</text>
+      </view>
+      <text wx:elif="{{resultKind === 'live'}}" class="hint">本张照片未提供参考位置。</text>
+      <view class="data-row"><text>相机中心 XYZ（地图单位）</text><text selectable>{{center}}</text></view>
+      <view class="data-row"><text>相机到地图的四元数 XYZW</text><text selectable>{{rotation}}</text></view>
+    </block>
+    <text class="metrics">{{metrics}}</text>
+    <view wx:if="{{accepted && resultKind === 'live'}}" class="repeat">
+      <text wx:if="{{repeatDistance}}" class="pass">同点位置变化 {{repeatDistance}}</text>
+      <text wx:if="{{!baselineText}}" class="hint">想测重复性？记录这次的位置，保持镜头中心不动，再拍一张。</text>
+      <button wx:if="{{!baselineText}}" class="link" bindtap="setBaseline" disabled="{{busy || streaming}}">设为同点基准</button>
+    </view>
+  </view>
+  <view wx:if="{{baselineText}}" class="card">
+    <view class="card-heading">同点重复性</view>
+    <text class="hint">基准 XYZ {{baselineText}}。请在同一位置再拍。移动到新位置前，请清除基准。</text>
+    <button class="link" bindtap="clearBaseline" disabled="{{busy || streaming}}">清除基准</button>
+  </view>
+</view>

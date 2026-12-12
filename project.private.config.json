@@ -3,6 +3,7 @@
   "projectname": "spatial-memory-mini-program",
   "setting": {
     "scriptsEnable": true,
+    "condition": true,
     "compileHotReLoad": true,
     "urlCheck": false,
     "coverView": false,
@@ -22,5 +23,17 @@
     "useGlassEaselForWxml": false
   },
   "libVersion": "3.17.4",
-  "condition": {}
+  "condition": {
+    "miniprogram": {
+      "list": [
+        {
+          "id": 1,
+          "name": "办公室 VPS 真机调试",
+          "pathName": "pages/office-vps/office-vps",
+          "query": "",
+          "scene": null
+        }
+      ]
+    }
+  }
 }
