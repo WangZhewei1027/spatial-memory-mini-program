@@ -116,7 +116,7 @@ npm run check:upload
 
 ### 离线演示记忆树生长
 
-在小程序仓库运行 `npm run demo:forest`，用浏览器打开生成的 `../output/forest-growth/index.html`。也可以用 `npm run demo:forest -- /tmp/forest.html` 指定文件名。这个单文件网页复用小程序的 3D 树模型，不连活动后端，不申请相机或定位权限。
+在小程序仓库运行 `npm run demo:forest`，用浏览器打开生成的 `../outputs/linlu/forest-growth/index.html`。也可以用 `npm run demo:forest -- /tmp/forest.html` 指定文件名。这个单文件网页复用小程序的 3D 树模型，不连活动后端，不申请相机或定位权限。
 
 拖动滑块可增减留言，点播放键可从头演示或暂停后继续。左右拖动树或聚焦后按左右键旋转，点「视角复位」或按 Home 键恢复。最近几句留言绕树干旋转，经过树后时会被枝叶遮住。开启系统「减少动态效果」后可手动旋转。点「全部留言」可查看当前数量下的完整列表。
 

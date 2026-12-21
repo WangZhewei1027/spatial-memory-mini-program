@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { build } = require("esbuild");
 const root = path.resolve(__dirname, "../..");
-const out = path.resolve(process.argv[2] || path.resolve(root, "../output/forest-growth/index.html"));
+const out = path.resolve(process.argv[2] || path.resolve(root, "../outputs/linlu/forest-growth/index.html"));
 const read = file => fs.readFileSync(path.resolve(__dirname, file), "utf8");
 
 async function main() {
