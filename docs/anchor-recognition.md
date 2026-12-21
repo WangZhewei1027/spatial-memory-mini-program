@@ -68,7 +68,7 @@
 
 ## 接口与访问范围
 
-统一经过 `utils/backend.ts`，地址规则见[本地开发](local-development.md)。完整服务端契约见 Web 仓库 `docs/miniapp-api.md`。
+统一经过 `utils/backend.ts`，地址规则见[本地开发](local-development.md)。完整服务端契约见 Web 仓库 `docs/miniapp/miniapp-api.md`。
 
 | 接口 | 用途 |
 | --- | --- |

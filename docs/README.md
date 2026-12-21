@@ -1,6 +1,6 @@
 # 小程序文档索引
 
-本目录的现行说明以 MediaPipe Worker + VisionKit SLAM + Three.js 运行时为准。安装与入口见[项目 README](../README.md)，Web 的接口契约维护在相邻 `spatial-memory/docs/miniapp-api.md`。
+本目录的现行说明以 MediaPipe Worker + VisionKit SLAM + Three.js 运行时为准。安装与入口见[项目 README](../README.md)，Web 的接口契约维护在相邻 `spatial-memory/docs/miniapp/miniapp-api.md`。
 
 ## 开发与播放
 
