@@ -16,7 +16,9 @@ export const sensorMethods = {
     // 持续定位：使用 startLocationUpdate + onLocationChange，被动接收 GPS 更新，
     // 比 setInterval(getLocation, 5000) 更省电、回调更新更平滑（不会与 XR 渲染帧争用主线程）
     if (wx.startLocationUpdate) {
-      wx.startLocationUpdate({
+      // Use the same coordinate system as the initial fix and XR's GPS feed.
+      const options = {
+        type: "wgs84",
         success: () => {
           // 页面已卸载时，onUnload 的 stopLocationUpdate 早于本回调，需补停并跳过注册。
           if ((this as any)._unloaded) {
@@ -43,7 +45,8 @@ export const sensorMethods = {
             10000,
           );
         },
-      });
+      };
+      wx.startLocationUpdate(options);
     } else {
       (this as any)._locationTimer = setInterval(
         () => this.getLocation(),

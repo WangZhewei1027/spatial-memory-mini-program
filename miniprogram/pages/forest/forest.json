@@ -1,0 +1,12 @@
+{
+  "usingComponents": {
+    "forest-plane": "/components/forest-plane/index",
+    "forest-view": "/components/forest-view/index"
+  },
+  "navigationBarTitleText": "林路",
+  "navigationBarBackgroundColor": "#172b24",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#172b24",
+  "backgroundTextStyle": "light",
+  "enablePullDownRefresh": true
+}

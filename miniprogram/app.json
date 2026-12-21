@@ -5,6 +5,7 @@
     "pages/office-vps/office-vps",
     "pages/entry/entry",
     "pages/ar/ar",
+    "pages/forest/forest",
     "pages/scene/scene"
   ],
   "subpackages": [
@@ -51,7 +52,7 @@
   },
   "permission": {
     "scope.userLocation": {
-      "desc": "用于获取附近的AR素材"
+      "desc": "用于探索附近的 AR 素材、参与林路种树和地点打卡"
     }
   },
   "requiredPrivateInfos": [

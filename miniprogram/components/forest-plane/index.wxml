@@ -1,0 +1,2 @@
+<canvas id="plane" class="plane" type="webgl2" bindtouchstart="onStart" bindtouchend="onEnd" bindtouchcancel="onCancel"
+  bindwebglcontextlost="onContextLost" />

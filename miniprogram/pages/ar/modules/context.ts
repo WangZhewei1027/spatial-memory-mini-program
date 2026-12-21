@@ -15,6 +15,7 @@ interface ArPageMethods {
   ensureUI(): void;
   syncUI(): void;
   refreshActivities(): Promise<void>;
+  openForest(placementId: string, treeId?: string): void;
   applyActivities(activities: ActivityPlacement[], sequence: number): boolean;
   refreshCanSubmit(): void;
   onTextInput(event: DetailEvent): void;

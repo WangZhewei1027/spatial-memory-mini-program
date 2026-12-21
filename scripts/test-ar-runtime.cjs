@@ -10,6 +10,7 @@ const wx = {
   env: { USER_DATA_PATH: "/tmp/ar-test" },
   getAccountInfoSync: () => ({ miniProgram: { envVersion: "develop" } }),
   getStorageSync: () => "",
+  getRandomValues({ length, success }) { success({ randomValues: new Uint8Array(length).fill(7).buffer }); },
   setStorageSync() {},
   base64ToArrayBuffer: (value) => {
     const bytes = Buffer.from(value, "base64");
@@ -548,6 +549,324 @@ async function main() {
   console.log(
     "PASS production component dependencies/handlers, -Z placement, full text cleanup, stale async rejection, anchor whitelist and queue dedup",
   );
+
+  // Exercise the actual production layer, GPU buffers, camera ray and public request.
+  {
+    const { CONFIG } = load(path.join(root, "utils/backend"));
+    const { nextActivityDiscoverySequence } = load(path.join(root, "utils/activity-state"));
+    const { camera, layers } = host._runtime, { forest, danmaku } = host._renderModules;
+    const events = [], requests = [];
+    const request = wx.request;
+    wx.request = options => requests.push(options);
+    const at = { latitude: 31.2, longitude: 121.5 };
+    const site = { id: "oak", ...at, forest: { zone: "plant" } };
+    const activity = { id: "deployment", type: "forest", workspace_id: CONFIG.workspaceId, radius_meters: null, points: [site] };
+    const mark = { id: "stamp", code: "苔青", color: "jade", shape: "lobed", present: true };
+    const now = new Date().toISOString();
+    const base = { id: "first", point_id: site.id, title: "小时候的弄堂", author: mark, growth: .5, species: "memory",
+      leaf_count: 1, created_at: now, last_active_at: now, unread: 0 };
+    const neighbor = { ...base, id: "second", species: "question", flowering: true };
+    const leaf = { id: "response", tree_id: base.id, size: 5, author: mark, created_at: now, content: "路边的花开了" };
+    const snapshot = { server_time: new Date().toISOString(), trees: [base, neighbor], leaves: [leaf], me: mark, proposals: [],
+      notices: [] };
+    function available(activities) { host.applyActivityAvailability(activities, nextActivityDiscoverySequence()); }
+    async function respond(data = snapshot) {
+      await new Promise(resolve => setImmediate(resolve));
+      const req = requests.shift();
+      assert.equal(req.url.endsWith("/api/miniapp/forest"), true);
+      assert.equal(req.data.action, "view");
+      assert.equal(req.data.participant_id, "07070707-0707-4707-8707-070707070707");
+      assert.equal(req.data.placement_id, activity.id);
+      assert.equal(req.data.user_lat, undefined);
+      req.success({ statusCode: 200, data: { data } });
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    danmaku.layer.setEnabled(false); // Only manual discovery in this fixture.
+    host.currentGPS = at;
+    available([{ ...activity, location: { ...at, latitude: 30 }, radius_meters: 20, points: [] }, { ...activity, workspace_id: "other" }]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests.length, 0);
+    available([{ ...activity, points: [{ ...site, forest: { zone: "forbid" } }] }]); await respond();
+    layers.update(1400, true);
+    assert.equal(forest.pickables().length, 0, "legacy trees at a prohibited site stay hidden");
+    available([{ ...activity, points: [{ ...site, forest: { zone: "observe" } }] }]); await respond();
+    layers.update(1500, false);
+    assert.equal(forest.pickables().length, 0, "a snapshot must still wait for a pose");
+    layers.update(1510, true); layers.update(1520, true);
+    assert.equal(forest.pickables().length, 2, JSON.stringify(layers.snapshot()));
+    const [firstTreeAtSite, secondTreeAtSite] = forest.pickables();
+    assert.equal(forest.layer.root.children.length, 2, "two trees at a site are independent");
+    assert.ok(firstTreeAtSite.position.z < 0 && firstTreeAtSite.position.distanceTo(secondTreeAtSite.position) > 1);
+    const mesh = firstTreeAtSite.getObjectByName("lobed");
+    assert.equal(mesh.count, 1, "the reply is one marked leaf");
+    assert.equal(firstTreeAtSite.getObjectByName("presence").count, 1, "server-confirmed co-presence lights up the stamp");
+    const text = firstTreeAtSite.children[1];
+    assert.match(text.userData.textLayout.content, /苔青.*弄堂/);
+    const note = firstTreeAtSite.getObjectByName("forest-note");
+    assert.equal(note.userData.textLayout.content, leaf.content);
+    assert.equal(note.userData.textLayout.author, mark.code);
+    const originalNote = note.position.clone();
+    const initial = firstTreeAtSite.position.clone();
+    host._compassHeading = 180;
+    camera.position.x = .3; camera.updateMatrixWorld(true);
+    layers.update(1550, true);
+    assert.equal(initial.distanceTo(firstTreeAtSite.position), 0, "turning and moving do not drag the tree along");
+    assert.ok(originalNote.distanceTo(note.position) > 0, "the actual message orbits its tree");
+    forest.layer.root.updateMatrixWorld(true);
+    const hit = text.getWorldPosition(new THREE.Vector3()).project(camera);
+    const tapHost = { ...host, triggerEvent(name, detail) { events.push({ name, ...detail }); },
+      createSelectorQuery() { return { select() { return this; }, boundingClientRect(fn) {
+        fn({ width: 200, height: 200, left: 0, top: 0 }); return this;
+      }, exec() {} }; } };
+    tapHost.onCanvasTap({ changedTouches: [{ clientX: 100 * (hit.x + 1), clientY: 100 * (1 - hit.y) }] });
+    assert.deepEqual(events, [{ name: "forestopen", placementId: activity.id, treeId: base.id }]);
+    const noteHit = note.getWorldPosition(new THREE.Vector3()).project(camera);
+    tapHost.onCanvasTap({ changedTouches: [{ clientX: 100 * (noteHit.x + 1), clientY: 100 * (1 - noteHit.y) }] });
+    assert.equal(events.length, 2);
+    assert.deepEqual(events[1], events[0], "message hits open the correct tree");
+    let disposed = 0, noteReleases = 0;
+    mesh.addEventListener("dispose", () => disposed++);
+    note.material.map.addEventListener("dispose", () => noteReleases++);
+    available([activity]);
+    await respond({ ...snapshot, leaves: [{ ...leaf, content: "换一条\n回忆" }] });
+    layers.update(1570, true);
+    const revised = forest.pickables().find(node => node.userData.forest.treeId === base.id);
+    assert.equal(noteReleases, 1);
+    assert.ok(revised.position.equals(initial));
+    assert.equal(revised.getObjectByName("forest-note").userData.textLayout.content, "换一条 回忆");
+    available([activity]);
+    await respond({ ...snapshot, trees: [{ ...base, growth: 1, wilted: true }], leaves: [] });
+    layers.update(1600, true);
+    assert.equal(forest.layer.root.children.length, 1, "moderation releases the hidden tree");
+    assert.equal(forest.pickables()[0].getObjectByName("lobed"), undefined);
+    assert.equal(forest.pickables()[0].getObjectByName("forest-note"), undefined);
+    assert.equal(disposed, 1);
+    const crowdedLeaves = Array.from({ length: 110 }, (_, i) => ({ ...leaf, id: "note-" + i, content: "第" + i + "句" }));
+    const privateLeaves = [
+      { ...leaf, id: "later", open_at: "2021-01-02T00:00:00Z", content: "未到开信时间" },
+      { ...leaf, id: "invalid", open_at: "not-a-date", content: "时间无效" },
+      { ...leaf, id: "hidden", status: "hidden", content: "不公开" },
+      { ...leaf, id: "sealed", sealed: true, content: "未公开" },
+    ];
+    available([activity]);
+    await respond({ ...snapshot, server_time: "2021-01-01T00:00:00Z", trees: [base], leaves: [...crowdedLeaves, ...privateLeaves] });
+    layers.update(1610, true);
+    const [crowdedTree] = forest.pickables();
+    assert.equal(crowdedTree.getObjectByName("lobed").count, 100);
+    const notes = tree => Array.from(tree.children.filter(n => n.name === "forest-note"), n => n.userData.textLayout.content);
+    assert.deepEqual(notes(crowdedTree), ["第109句", "第108句", "第107句", "第106句"]);
+    available([activity]);
+    await respond({ ...snapshot, server_time: "2021-01-02T00:00:00Z", trees: [base], leaves: privateLeaves });
+    layers.update(1620, true);
+    assert.deepEqual(notes(forest.pickables()[0]), ["未到开信时间"], "only the server clock opens a letter");
+    available([activity]); await new Promise(resolve => setImmediate(resolve)); available([]);
+    await respond(); layers.update(1650, true);
+    assert.equal(forest.pickables().length, 0, "late response cannot undo a pause");
+    // Historical records must use the same branch geometry as new trees.
+    const { createTree, disposeForestNode } = load(path.join(root, "components/xr-start/render-modules/forest-tree"));
+    const geometry = (species) => {
+      const { node } = createTree({ ...base, species }, []);
+      const matrices = Array.from(node.getObjectByName("branches").instanceMatrix.array);
+      disposeForestNode(node);
+      return matrices;
+    };
+    assert.deepEqual(geometry("dialogue"), geometry("memory"));
+    assert.deepEqual(geometry("route"), geometry("memory"));
+    // Both AR and the preview grow additional shoots as the tree collects notes.
+    const mature = { ...base, growth: 1, wilted: false };
+    const regular = createTree(mature, []).node;
+    const full = createTree(mature, Array(100).fill({author:base.author, size:1})).node;
+    assert.equal(regular.getObjectByName("branches").count, 2 + 14 * 3);
+    for (const name of ["branches", "oval", "point"]) {
+      assert.ok(full.getObjectByName(name).count > regular.getObjectByName(name).count);
+    }
+    assert.ok(new THREE.Box3().setFromObject(full).max.y > new THREE.Box3().setFromObject(regular).max.y);
+    disposeForestNode(regular);
+    disposeForestNode(full);
+    const empty = { ...activity, points: [] };
+    const free = (index, meters) => {
+      const id = "10000000-0000-4000-8000-" + String(index).padStart(12, "0");
+      return { ...base, id, point_id: id, location: { ...at, latitude: at.latitude + meters / 6371000 * 180 / Math.PI },
+        ar_offset: { east: 0, north: 0 } };
+    };
+    const grove = Array.from({ length: 12 }, (_, i) => free(i, i + 2));
+    const replies = grove.flatMap(tree => Array.from({ length: 6 }, (_, i) => ({
+      ...leaf, id: tree.id + "-" + i, tree_id: tree.id, content: "你好" + i,
+    })));
+    available([empty]); await respond({ ...snapshot, trees: [...grove].reverse(), leaves: replies });
+    layers.update(1700, true);
+    assert.equal(forest.pickables().length, 1, "one tree per frame, without organizer sites");
+    for (let i = 1; i <= grove.length; i++) layers.update(1700 + i * 40, true);
+    assert.equal(forest.pickables().length, 10, "the nearest ten trees fit the GPU budget");
+    for (const tree of forest.pickables()) assert.deepEqual(notes(tree), ["你好5", "你好4", "你好3", "你好2"]);
+    assert.deepEqual(Array.from(forest.pickables(), n => n.userData.forest.treeId), grove.slice(0, 10).map(t => t.id));
+    assert.ok(forest.pickables().every(node => Number.isFinite(new THREE.Box3().setFromObject(node).max.y)));
+    host.currentGPS = { latitude: 30, longitude: at.longitude };
+    layers.update(4000, true);
+    assert.equal(forest.pickables().length, 0, "leave the area");
+    host.currentGPS = at;
+    available([activity]); await new Promise(resolve => setImmediate(resolve)); forest.layer.clear("background");
+    await respond(); layers.update(4100, true);
+    assert.equal(forest.pickables().length, 0);
+    const initialWorkspace = CONFIG.workspaceId;
+    CONFIG.workspaceId = undefined;
+    available([activity]); await respond(); layers.update(4200, true);
+    assert.equal(forest.pickables().length, 1, "a team-wide discovery includes this workspace");
+    available([]);
+    CONFIG.workspaceId = initialWorkspace;
+    // Revisit in a new SLAM frame looking east. Each planting stores its own
+    // metric displacement; synthetic slots would move the second tree.
+    camera.position.x = 0; camera.updateMatrixWorld(true);
+    host._compassHeading = 90;
+    const planted = [
+      { ...base, ar_offset: { east: 2, north: -1 } },
+      { ...neighbor, ar_offset: { east: 5, north: 2 } },
+      { ...base, id: "here", ar_offset: { east: 0, north: 0 } },
+      { ...base, id: "far", ar_offset: { east: 45, north: 0 } },
+    ];
+    available([activity]); await respond({ ...snapshot, trees: planted });
+    for (let i = 0; i < planted.length; ++i) layers.update(4300 + i * 40, true);
+    assert.equal(forest.pickables().length, 3);
+    const treeAt = (id, x, z) => {
+      const tree = forest.pickables().find(node => node.userData.forest.treeId === id);
+      assert.ok(tree && Math.hypot(tree.position.x - x, tree.position.z - z) < 1e-5, "revisit " + id);
+    };
+    treeAt(base.id, 1, -2);
+    treeAt(neighbor.id, -2, -5);
+    treeAt("here", 0, -1.2);
+    camera.position.x = .5; camera.updateMatrixWorld(true); host._compassHeading = 270;
+    available([activity]); await respond({ ...snapshot, trees: [{ ...base, ar_offset: { east: 4, north: 2 } }] });
+    layers.update(5000, true);
+    treeAt(base.id, -2, -4);
+    available([]);
+    camera.position.x = 0; camera.updateMatrixWorld(true); host._compassHeading = 0;
+    const north = { ...site, latitude: at.latitude + 50 / 6371000 * 180 / Math.PI };
+    available([{ ...activity, points: [north] }]);
+    await respond({ ...snapshot, trees: [base, { ...neighbor, ar_offset: { east: 0, north: -20 } }] });
+    layers.update(6000, true);
+    assert.equal(forest.pickables().length, 1, "range is measured to the planted tree, not the distant site");
+    treeAt(neighbor.id, 0, -30);
+    available([]);
+    const visible = { ...free(20, 4), zone: "observe" };
+    const remote = free(21, 42);
+    const farSite = { ...activity, points: [{ ...site, latitude: 30 }] };
+    available([farSite]); await respond({ ...snapshot, trees: [remote, visible] });
+    layers.update(6100, true); layers.update(6150, true);
+    assert.equal(forest.pickables().length, 1, "no approved planting site is needed to discover a nearby tree");
+    treeAt(visible.id, 0, -4);
+    const held = forest.pickables()[0];
+    available([empty]);
+    assert.equal(forest.pickables()[0], held, "do not flicker while refreshing independent tree coordinates");
+    await respond({ ...snapshot, trees: [visible] });
+    layers.update(6200, true);
+    assert.equal(forest.pickables()[0], held, "a refresh reuses the same tree");
+    available([empty]); await new Promise(resolve => setImmediate(resolve)); available([]);
+    await respond({ ...snapshot, trees: [visible] }); layers.update(6250, true);
+    assert.equal(forest.pickables().length, 0, "after leaving the activity no delayed tree may return");
+    available([empty]); await respond({ ...snapshot, trees: [visible] });
+    layers.update(6300, true);
+    treeAt(visible.id, 0, -4);
+    available([]);
+    // Nearly identical outdoor fixes must not collapse different authors'
+    // trees onto one trunk. Walking and refreshing must preserve world poses.
+    const crowded = Array.from({ length: 10 }, (_, i) => ({ ...free(30 + i, i < 5 ? 5 : 5.1),
+      author: { ...mark, id: "person-" + i } }));
+    const originals = JSON.stringify(crowded);
+    host.currentGPS = { ...at, sampledAt: Date.now() };
+    available([empty]); await respond({ ...snapshot, trees: crowded });
+    for (let frame = 0; frame < 10; frame++) layers.update(6400 + frame * 40, true);
+    const poses = new Map(forest.pickables().map(node => [node.userData.forest.treeId, node.position.clone()]));
+    assert.equal(poses.size, 10);
+    treeAt(crowded[0].id, 0, -5);
+    for (const [id, p] of poses) for (const [other, q] of poses) {
+      if (id !== other) assert.ok(p.distanceTo(q) >= .8, "neighbors must be individually visible");
+    }
+    assert.equal(JSON.stringify(crowded), originals, "rendering does not mutate saved coordinates");
+    camera.position.z = -1; camera.updateMatrixWorld(true);
+    host.currentGPS = { ...free(50, 1).location, sampledAt: Date.now() };
+    host._compassHeading = 90;
+    const grown = crowded.slice(1).reverse().map(t => ({ ...t, growth: 1 }));
+    available([empty]); await respond({ ...snapshot, trees: grown });
+    // A second snapshot can arrive before the next tracked pose.
+    available([empty]); await respond({ ...snapshot, trees: grown });
+    for (let frame = 0; frame < 9; frame++) layers.update(7000 + frame * 40, true);
+    assert.equal(forest.pickables().length, 9);
+    for (const node of forest.pickables()) {
+      assert.ok(poses.get(node.userData.forest.treeId).equals(node.position), "GPS jitter and growth do not re-anchor the tree");
+    }
+    host.currentGPS = { ...at, sampledAt: Date.now() - 31000 };
+    layers.update(7400, true);
+    assert.equal(forest.pickables().length, 0, "stale coordinates must clear the scene even with a fresh snapshot");
+    available([empty]); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests.length, 0, "do not discover trees using an expired location");
+    host.currentGPS = { ...at, sampledAt: Date.now() };
+    available([empty]); await respond({ ...snapshot, trees: [visible] }); layers.update(7500, true);
+    treeAt(visible.id, -4, -1);
+    available([]);
+    camera.position.z = 0; camera.updateMatrixWorld(true);
+    // The planting camera consumes the current page snapshot. Its workspace
+    // need not match the main AR scan, and no network request is necessary.
+    const { registerNearbyForest } = load(path.join(root, "components/xr-start/render-modules/forest"));
+    const plantingCamera = new THREE.PerspectiveCamera();
+    const plantingLayers = attachLayers({ camera: plantingCamera });
+    let gps = null, heading = 0;
+    const nearby = registerNearbyForest({ layers: plantingLayers, getLocation: () => gps, getHeading: () => heading });
+    const pageActivity = { ...empty, id: "independent", workspace_id: "other-map" };
+    const payload = { activity: pageActivity, snapshot: { ...snapshot, trees: [remote, ...grove].reverse() },
+      excludeIds: [grove[0].id, grove[3].id] };
+    assert.equal(nearby.update(payload).length, 0, "no GPS fix yet");
+    gps = at;
+    const closest = nearby.update(payload);
+    const expectedTrees = grove.filter(tree => !payload.excludeIds.includes(tree.id));
+    assert.deepEqual(Array.from(closest, item => item.treeId), expectedTrees.map(tree => tree.id));
+    assert.deepEqual(Array.from(closest, item => Math.round(item.distance)), [3, 4, 6, 7, 8, 9, 10, 11, 12, 13]);
+    plantingLayers.start();
+    plantingLayers.update(1, false);
+    assert.equal(nearby.pickables().length, 0);
+    plantingLayers.update(50, true);
+    assert.equal(nearby.pickables().length, 1);
+    const firstTree = nearby.pickables()[0];
+    assert.equal(firstTree.userData.forest.placementId, "independent");
+    assert.equal(firstTree.userData.forest.treeId, grove[1].id);
+    assert.ok(Math.abs(firstTree.position.z + 3) < 1e-5);
+    for (let frame = 1; frame <= 12; frame++) plantingLayers.update(50 + frame * 35, true);
+    assert.equal(nearby.pickables().length, 10);
+    let released = false;
+    firstTree.getObjectByName("branches").addEventListener("dispose", () => { released = true; });
+    const single = { ...payload, snapshot: { ...snapshot, trees: [visible, remote] } };
+    assert.equal(nearby.update(single).length, 1, "out of range trees are omitted from the preview");
+    assert.equal(released, true, "no-longer-visible trees release their instance buffers");
+    plantingLayers.update(500, true);
+    gps = null;
+    plantingLayers.update(520, true);
+    assert.equal(nearby.pickables().length, 0, "a lost GPS fix takes effect even between snapshots");
+    gps = at; heading = 90; plantingCamera.position.x = 6; plantingCamera.updateMatrixWorld(true);
+    nearby.update(single);
+    plantingLayers.update(600, true);
+    assert.ok(Math.abs(nearby.pickables()[0].position.x - 2) < 1e-5, "fresh fix rebuilds the SLAM reference");
+    assert.equal(nearby.update({ ...single, activity: { ...pageActivity, location: north, radius_meters: 10 } }).length, 0);
+    assert.equal(nearby.pickables().length, 0, "the independent activity still enforces its own scope");
+    heading = 0;
+    nearby.update(single);
+    plantingLayers.update(650, true);
+    assert.ok(Math.abs(nearby.pickables()[0].position.z + 4) < 1e-5, "re-entry builds a fresh reference");
+    nearby.update(payload);
+    assert.equal(nearby.update(null).length, 0);
+    plantingLayers.update(700, true);
+    assert.equal(nearby.layer.root.children.length, 0, "clearing also cancels queued trees");
+    nearby.update(single); plantingLayers.update(750, true);
+    plantingLayers.pause(); plantingLayers.start(); plantingLayers.update(800, true);
+    assert.equal(nearby.pickables().length, 0, "resuming cannot restore the previous snapshot");
+    plantingLayers.dispose();
+    assert.equal(nearby.update(payload).length, 0);
+    assert.equal(requests.length, 0, "planting camera reads only the supplied snapshot");
+    console.log("PASS planting camera GPS trees, exclusions, range, ordering, independent scope, reacquisition and disposal");
+    host.currentGPS = null; host._compassHeading = null;
+    camera.position.x = 0; camera.updateMatrixWorld(true);
+    danmaku.layer.setEnabled(true);
+    wx.request = request;
+    console.log("PASS 林路 AR free planting, shared tree model, marked leaves, independent trees, ray selection, range and stale request cleanup");
+  }
 
   // Compose the registered activity module with the real matching lifecycle.
   host.retrievalMode = "anchor";

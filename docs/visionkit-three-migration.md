@@ -17,7 +17,9 @@ pages/ar/ar（地图配置就绪、识别状态、重新扫描）
 
 背景直接借用当前 VKFrame 的 GPU 纹理，原生帧立即消费，不跨 tick 保留。SLAM 阶段每帧同步 `viewMatrix` 与原生投影，禁止 Three 自动覆盖相机矩阵；远裁剪面按内容范围更新。匹配阶段只比较图像特征，不放置内容；图像相似度不包含深度或世界位姿。空间内容按 SLAM 就绪后的观看位置放置，不自动贴合识别物体或地面，也不跨会话保存定位。
 
-微信公开接口通过 `version: "v2", track: { plane: { mode: 1, force: true } }` 启用米制追踪，没有已文档化的仅 SLAM、禁用底层平面检测的配置。生产模式保留该入口，但不订阅平面 anchor，不使用 hitTest、平面光标或点击种树；不能声称底层平面计算完全关闭。若 SDK 回退 v1，则报错，避免将非米制视角误当成 SLAM。依据：[createVKSession](https://developers.weixin.qq.com/miniprogram/dev/api/ai/visionkit/wx.createVKSession.html)、[VKSession 状态](https://developers.weixin.qq.com/miniprogram/dev/api/ai/visionkit/VKSession.html)。
+微信公开接口通过 `version: "v2", track: { plane: { mode: 1, force: true } }` 启用米制追踪。主 AR 和独立场景不订阅平面 anchor，也不请求平面命中。若 SDK 回退 v1，则报错，避免将非米制视角误当成 SLAM。参见 [createVKSession](https://developers.weixin.qq.com/miniprogram/dev/api/ai/visionkit/wx.createVKSession.html) 与 [VKSession 状态](https://developers.weixin.qq.com/miniprogram/dev/api/ai/visionkit/VKSession.html)。
+
+[林路种植页](activities.md#在水平面上种树) 在主 AR 隐藏、相机释放后创建自己的 `ARRuntime`，仅在真机上启用 `planeHitTest`。光圈每 80 毫秒最多更新一次。位姿有效期为 400 毫秒，命中范围为 0.15 至 8 米，平面法线与向上方向夹角不超过 15°。退出相机后释放当前会话。跨会话回访依靠地理位置估算。
 
 原生 `state === 1` 且相机矩阵有效后才放置内容。识别可在空间定位前读取像素；扫描阶段不因定位等待超时中断相机。命中内容需要位姿时才提示左右平移手机，并启动 30 秒定位超时。短暂丢失追踪只显示相机背景、保留已有世界内容，恢复后继续展示。`[SLAM] 相机会话` 只在启动、定位状态变化和错误时输出，包含 SDK 实际版本与状态。
 
@@ -56,7 +58,7 @@ pages/ar/ar（地图配置就绪、识别状态、重新扫描）
 
 运行 `npm run build:three-runtime` 与 `npm test`。构建生成生产共享 Three bundle；测试清单以 package.json 为准。
 
-识别测试覆盖全量候选、确认、锁定、GPS 移动刷新、参考特征缓存、重扫、取消与清理；运行时测试使用实际 Three、GLB、文字和素材队列，验证 Worker 匹配 → 当前 SLAM 位姿就绪、相机平移/旋转产生视差而内容世界坐标不变、追踪恢复与重扫释放。实验测试单独覆盖平面工具。
+识别测试覆盖全量候选、确认、锁定、GPS 移动刷新、参考特征缓存、重扫、取消与清理。运行时测试使用实际 Three、GLB、文字和素材队列，验证 Worker 匹配 → 当前 SLAM 位姿就绪、相机平移/旋转产生视差而内容世界坐标不变、追踪恢复与重扫释放。`npm run test:forest` 覆盖正式种植页的平面交互，实验测试单独覆盖历史平面工具。
 
 真机检查按[识别流程验收](anchor-recognition.md#验证)与[媒体边界](scene-asset.md#流式播放的验证边界)执行。Worker 与原生 API 替身、开发者工具编译、实际手机识别分别报告。
 

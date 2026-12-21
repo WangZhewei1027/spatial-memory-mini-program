@@ -332,7 +332,18 @@ export function fetchScenePreview(sceneId: string, organizationId: string, suppo
 /** Activities belong to the selected map deployment, independent of the asset catalog. */
 export function fetchActivities(workspaceId: string | undefined, organizationId: string): Promise<ApiResponse<unknown>> {
   const workspace = workspaceId ? `workspace_id=${encodeURIComponent(workspaceId)}&` : "";
-  return request(`/activities?${workspace}organization_id=${encodeURIComponent(organizationId)}`, "GET");
+  return request(`/activities?${workspace}organization_id=${encodeURIComponent(organizationId)}&supports_forest=1`, "GET");
+}
+
+/** Keep the anonymous device ID and any attached media out of logs and query strings. */
+export function submitForestAction(input: Record<string, unknown>): Promise<ApiResponse<unknown>> {
+  return request("/forest", "POST", input);
+}
+
+export function forestMediaUrl(path: string): string {
+  const prefix = API_PREFIX + "/forest/media/";
+  return typeof path === "string" && path.startsWith(prefix) && UUID.test(path.slice(prefix.length))
+    ? API_BASE_URL + path : "";
 }
 
 export function fetchActivityProgress(placementId: string, participantId: string): Promise<ApiResponse<{ point_ids?: unknown; error?: string }>> {

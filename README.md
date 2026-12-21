@@ -17,6 +17,7 @@
 | --- | --- |
 | `miniprogram/pages/index/` | 扫码参数、最近入口和历史切换 |
 | `miniprogram/pages/ar/`、`components/xr-start/` | 地图 GPS/匹配发现、素材放置与活动展示 |
+| `miniprogram/pages/forest/` | [林路](docs/activities.md#林路) AR 平面种树、活动地图、留言、共同照料和我的林子 |
 | `miniprogram/pages/scene/` | 独立场景预览、VPS 地图定位、手动放置与播放控制 |
 | `miniprogram/lib/three-runtime/` | VisionKit SLAM、Three.js、模型/纹理和原生媒体适配 |
 | `miniprogram/lib/scene-runtime/` | 共享 Scene Core 与实际场景播放器 |

@@ -30,6 +30,10 @@ export const uiMethods = {
   },
   onPanelChange(event: DetailEvent) {
     this.ensureUI();
+    if (event.detail.id === "forest" && this.data.forestActivities.length === 1) {
+      this.openForest(this.data.forestActivities[0].id);
+      return;
+    }
     (this as any)._uiRegistry?.select(event.detail.id);
   },
   onKeyboardHeightChange(event: DetailEvent) {

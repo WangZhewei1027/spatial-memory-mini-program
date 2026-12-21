@@ -9,7 +9,7 @@ const {
 class ARRuntime {
   constructor(
     canvas,
-    { width, height, onReady, onTick, onState, onCameraFrame, requireTracking, onLayersChange, onLayerError, debugTimings = false, simulatedCamera = false },
+    { width, height, onReady, onTick, onState, onCameraFrame, requireTracking, onLayersChange, onLayerError, debugTimings = false, simulatedCamera = false, planeHitTest = false },
   ) {
     this.canvas = canvas;
     this.onReady = onReady;
@@ -66,6 +66,7 @@ class ARRuntime {
         gl,
         maxFps: 30,
         mode: "slam",
+        planeHitTest,
         size: () => ({ width: canvas.width, height: canvas.height }),
         onFrame: (frame, timing) => this.frame(frame, timing),
         onState: sessionState,

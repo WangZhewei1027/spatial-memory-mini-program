@@ -17,7 +17,8 @@
 ## 实现边界
 
 - 后端请求经过 `miniprogram/utils/backend.ts`。团队与地图由扫码上下文提供；普通发现记录的 `id` 是 Placement ID，独立场景预览使用 Scene ID。
-- 生产识别使用固定 MediaPipe 模型的无 SIMD CPU Worker；相机、识别与展示共用一个 VisionKit v2 SLAM 会话。取帧不等待空间位姿，内容放置等待有效位姿；重扫复用会话。Worker 生命周期与取帧调度见识别流程，平面交互留在实验页。Three 相机前方是 -Z。
+- 生产识别使用固定 MediaPipe 模型的无 SIMD CPU Worker。相机、识别与展示共用一个 VisionKit v2 SLAM 会话。取帧不等待空间位姿，内容放置等待有效位姿，重扫复用会话。Worker 生命周期与取帧调度见识别流程。Three 相机前方是 -Z。
+- 正式平面交互仅用于[林路 AR 种树](docs/activities.md#在水平面上种树)。主 AR 隐藏并释放相机后，种植页单独启用 `planeHitTest`。开发者工具的模拟平面仅供体验，不提交种植。其他平面实验留在 `ignore/`。
 - `components/xr-start` 的方法由各模块组合，每实例状态通过 `buildInitialState()` 初始化；异步加载完成后检查当前内容代次，退出时释放晚到资源。
 - 模型模板由 `ModelCache` 引用计数管理，实例清理调用 handle 的 `release()`；共享模板的物理释放由缓存负责。
 - Scene 使用保存的米制变换和共享 Core；普通地图模型归一化策略不适用于 Scene 内实例。

@@ -1,0 +1,7 @@
+<view wx:if="{{fallback}}" class="fallback"><slot /></view>
+<view wx:else class="stage">
+  <canvas id="tree-canvas" class="model" type="webgl2" aria-label="记忆树，左右拖动旋转"
+    bindtouchstart="startDrag" bindtouchmove="drag" bindtouchend="endDrag" bindtouchcancel="endDrag"
+    bindwebglcontextlost="onContextLost" />
+  <view class="hint">左右拖动旋转</view>
+</view>

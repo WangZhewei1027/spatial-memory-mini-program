@@ -71,3 +71,18 @@
   color: #c2ddc2;
   font-size: 30rpx;
 }
+
+.grove-entry {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-bottom: 44rpx;
+  padding: 28rpx 32rpx 28rpx 24rpx;
+  border-radius: 24rpx;
+  background: #28382e;
+  color: #ecf4e9;
+}
+.grove-entry .history-meta { color: #b9d6b9; }
+.grove-mark { width: 56rpx; height: 56rpx; }
+.grove-entry.plant-entry { margin-bottom: 0; border-radius: 24rpx 24rpx 0 0; }
+.plant-entry + .grove-entry { border-radius: 0 0 24rpx 24rpx; border-top: 1rpx solid #3c5346; padding-left: 104rpx; }

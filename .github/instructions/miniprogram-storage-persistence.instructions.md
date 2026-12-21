@@ -9,7 +9,8 @@ Storage 用于小体积、可序列化的入口配置、显示偏好和匿名参
 ## 当前约定
 
 - 扫码入口与历史使用 `config:scan:v1`、`config:scan:history:v1`，优先级、去重和最多 20 条的规则见[扫码参数](../../docs/scan-config-priority-strategy.md)。
-- 活动匿名设备标识使用 `activity:participant:v1`；它不是登录身份。清除存储或换设备会产生新标识，活动进度通过 API 获取，见[活动说明](../../docs/activities.md)。
+- 打卡和弹幕使用 `activity:participant:v1`。林路使用独立的 `forest:participant:v1`，由 `wx.getRandomValues` 生成，只在林路 POST 请求体内发送。页面与 AR 复用同一份初始化结果。生成或持久化失败需重试，避免创建临时身份后丢失树木归属。
+- 这些匿名标识只在当前设备保存。清除存储或换设备会产生新标识，活动进度通过 API 获取，见[活动说明](../../docs/activities.md)。
 - 新业务缓存使用稳定且带版本的 key；属于团队/地图的内容显式带对应作用域，切换上下文后不复用其他范围的数据。
 
 ## 读写与清理

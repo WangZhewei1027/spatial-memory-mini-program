@@ -1,6 +1,6 @@
 // Owns exactly one VisionKit v2 session. Generation guards make late start/RAF
-// callbacks harmless after hide, retry, or unload. "slam" is the production
-// metric pose mode; "plane" (with anchor events and hit tests) is lab-only.
+// callbacks harmless after hide, retry, or unload. The metric SLAM session can
+// opt into horizontal hits without the lab mode's anchor event subscriptions.
 class VKSessionController {
   constructor({
     api,
@@ -12,8 +12,9 @@ class VKSessionController {
     now = Date.now,
     maxFps = 30,
     mode = "plane",
+    planeHitTest = false,
   }) {
-    Object.assign(this, { api, gl, size, onFrame, onState, onAnchors, now, mode });
+    Object.assign(this, { api, gl, size, onFrame, onState, onAnchors, now, mode, planeHitTest });
     // Bound camera rendering work independently of native recognition events.
     this.frameIntervalMs = maxFps > 0 ? 1000 / maxFps : 0;
     this.generation = 0;
@@ -32,7 +33,6 @@ class VKSessionController {
       const session = (this.session = this.api.createVKSession({
         version: "v2",
         // VisionKit exposes metric SLAM through the v2 plane configuration.
-        // Production consumes only camera poses; no plane anchors or hit tests.
         track: { plane: { mode: 1, ...(this.mode === "slam" ? { force: true } : {}) } },
         gl: this.gl,
       }));
@@ -65,6 +65,10 @@ class VKSessionController {
         // Metric SLAM needs v2; the lab plane mode tolerates a v1 fallback.
         if (this.mode === "slam" && session.version !== "v2") {
           this.fail(new Error("当前设备未启用 VisionKit v2，无法将内容固定在真实空间中"));
+          return;
+        }
+        if (this.planeHitTest && typeof session.hitTest !== "function") {
+          this.fail(new Error("当前设备无法检测 AR 平面，请使用支持 VisionKit v2 的真机"));
           return;
         }
         this.running = true;
@@ -117,7 +121,7 @@ class VKSessionController {
       anchorEvents: { ...this.anchorEvents } };
   }
   hitTest(x = 0.5, y = 0.5) {
-    if (!this.running || this.mode !== "plane") return [];
+    if (!this.running || (this.mode !== "plane" && !(this.planeHitTest && this.isTracking()))) return [];
     return this.session.hitTest(x, y) || [];
   }
   stop() {

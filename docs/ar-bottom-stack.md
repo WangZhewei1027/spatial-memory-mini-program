@@ -10,7 +10,7 @@
 | `top` | `ar-debug-bar` | 单行诊断，可横向滚动 |
 | `top-center` | `ar-recognition-controls`、`ar-shop-compass` | 诊断栏下方的识别控件与打卡罗盘；纵向排列，位置由 shell 管理 |
 | `overlay` | Logo、`ar-shop-overlays` | 品牌与打卡奖励弹窗 |
-| `bottom` | `ar-danmaku-panel`、`shop-checkin` | 当前活动面板；活动导航由 shell 统一绘制 |
+| `bottom` | `ar-danmaku-panel`、`shop-checkin`、林路活动列表 | 当前活动面板，活动导航由 shell 统一绘制 |
 
 静态组件声明在 [`ar.json`](../miniprogram/pages/ar/ar.json)，slot 装配在 [`ar.wxml`](../miniprogram/pages/ar/ar.wxml)，布局在 [`ar-shell`](../miniprogram/components/ar-shell/index.wxml)。注册表提供模块可用状态、顺序、导航、动作和调试分发，不动态加载任意 WXML；新增界面仍须在 `usingComponents` 与页面模板中声明。
 
@@ -24,14 +24,15 @@
 | --- | --- | --- |
 | 留言 | 有 `activeDanmaku`，或活动正在加载、加载失败 | 活动选择、字数、范围提示、输入与发送、加载及重试提示 |
 | 打卡 | 地图配置就绪且 `shopCheckinEnabled` | 活动选择、服务端进度、打卡点距离与操作 |
+| 林路 | 地图配置就绪且 `forestActivities` 有内容 | 单条林路直达 AR 平面种树，多条时先选活动，轻触已有树木直达树详情 |
 
 注册表输出 `bottomNavItems`、`activeBottomPanel`、`bottomPanelExpanded`。未手动选择时默认第一个可用入口；手动选择仍可用时保留，否则回到第一个可用入口。没有可用业务时不绘制底栏，顶部诊断仍可显示。
 
-底部模块可声明 `autoExpand: false`，在自动选中或回退到该模块时保持收起，点击后才展开并调用 `onActivate`。打卡采用此设置：即使地图只有打卡活动，也不会自动加载进度或启动导航；其他模块默认展开。后台同步不会重新展开已收起的面板。
+打卡和林路声明 `autoExpand: false`，自动选中或回退到该模块时保持收起，点击后才展开。即使地图只有打卡活动，也不会自动加载进度或启动导航。后台同步不会重新展开已收起的面板。点击树木触发 `forestopen`，页面复核当前团队及活动投放后打开详情，返回 AR 时重新加载可用活动。
 
 识别是 AR 通用能力，不注册底部活动导航。地图配置就绪且为 `anchor` 或 `hybrid` 模式时，`ar-recognition-controls` 在 `top-center` 显示识别状态与“重新扫描”，没有活动或活动面板收起时仍可使用；GPS 模式隐藏。低阈值线索只在识别控件内沿显示呼吸边框，并提示“画面中可能有目标”，不改变活动选择、展开状态或输入焦点。具体相似度门槛与失效规则见[识别流程](anchor-recognition.md#调度与释放)。
 
-shell 的 `panelchange` 经 `onPanelChange()` 转给注册表 `select()`：切换入口时展开对应面板，再次点击当前入口可收起或展开。标签切换不会关闭业务模块或重新挂载 `xr-start`。留言草稿和所选活动继续保留；打卡组件在启用期间保持挂载，首次打开后保留 `visible`，`panelCollapsed` 只隐藏详情列表。`onActivate` 在重新打开打卡面板时刷新服务端进度。
+shell 的 `panelchange` 由 `onPanelChange()` 处理。单条林路直接调用 `openForest()` 打开种植页，其余入口转给注册表 `select()`。切换入口时展开对应面板，再次点击当前入口可收起或展开。标签切换不会关闭业务模块或重新挂载 `xr-start`。留言草稿和所选活动继续保留，打卡组件在启用期间保持挂载，首次打开后保留 `visible`，`panelCollapsed` 只隐藏详情列表。`onActivate` 在重新打开打卡面板时刷新服务端进度。
 
 打卡业务组件通过 `shop` 模块发布 `target`、`compass`、`reward` 动作：目标转给 XR，导航数据交给 `ar-shop-compass`，奖励交给 `ar-shop-overlays`。`shop.ts` 将三个展示位置分别注册为 `shop`（`bottom`）、`shop-compass`（`top-center`）、`shop-overlays`（`overlay`）；shell 负责位置，展示组件只绘制数据。
 

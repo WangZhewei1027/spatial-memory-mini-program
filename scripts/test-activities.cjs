@@ -22,7 +22,7 @@ function compassVisible(page) {
 }
 
 function launch(storage = new Map()) {
-  const calls = { requests: [], toasts: [], writes: [], navigation: [], danmaku: [], reports: [], keyboardHides: 0, retrieval: [], moduleActions: [], headings: [], sensorStops: 0 };
+  const calls = { requests: [], toasts: [], writes: [], navigation: [], urls: [], danmaku: [], reports: [], keyboardHides: 0, retrieval: [], moduleActions: [], headings: [], sensorStops: 0 };
   let sensorTime = Date.now(), compassCallback;
   const wx = {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: "develop" } }),
@@ -30,6 +30,7 @@ function launch(storage = new Map()) {
     getStorageSync: (key) => storage.has(key) ? copy(storage.get(key)) : "",
     setStorageSync(key, value) { storage.set(key, copy(value)); calls.writes.push(key); },
     request(options) { calls.requests.push(options); },
+    navigateTo({ url }) { calls.urls.push(url); },
     showToast(options) { calls.toasts.push(options.title); },
     hideKeyboard() { calls.keyboardHides++; },
     getLocation({ success }) { success({ ...at, accuracy: 5, altitude: 10 }); },
@@ -81,7 +82,7 @@ function launch(storage = new Map()) {
     request.success({ statusCode, data });
     return request;
   }
-  return { backend, state, calls, page, component, uiComponent, storage, respond, compass: (heading, ms = 0) => { sensorTime += ms; compassCallback({ direction: heading }); }, activitySource: options => load(path.join(root, "components/xr-start/render-modules/activity-source.js")).createActivitySource(options) };
+  return { backend, state, wx, calls, page, component, uiComponent, storage, respond, compass: (heading, ms = 0) => { sensorTime += ms; compassCallback({ direction: heading }); }, activitySource: options => load(path.join(root, "components/xr-start/render-modules/activity-source.js")).createActivitySource(options) };
 }
 
 async function main() {
@@ -89,6 +90,27 @@ async function main() {
   const participant = first.state.activityParticipantId();
   assert.match(participant, /^[0-9a-f-]{36}$/);
   assert.equal(launch(first.storage).state.activityParticipantId(), participant, "device participant survives relaunch");
+  {
+    const session = launch(new Map([["activity:participant:v1", participant], ["forest:participant:v1", "invalid"]]));
+    await assert.rejects(session.state.forestParticipantId(), /生成林路印记/);
+    let attempts = 0;
+    session.wx.getRandomValues = ({ length, success }) => {
+      attempts++;
+      assert.equal(length, 16);
+      success({ randomValues: new Uint8Array(16).fill(255).buffer });
+    };
+    const [ar, page] = await Promise.all([session.state.forestParticipantId(), session.state.forestParticipantId()]);
+    assert.equal(ar, page);
+    assert.equal(attempts, 1);
+    assert.equal(ar, "ffffffff-ffff-4fff-bfff-ffffffffffff");
+    assert.equal(session.storage.get("activity:participant:v1"), participant);
+    assert.equal(session.storage.get("forest:participant:v1"), ar);
+    assert.equal(await launch(session.storage).state.forestParticipantId(), ar);
+    const blocked = launch();
+    blocked.wx.getRandomValues = session.wx.getRandomValues;
+    blocked.wx.setStorageSync = () => { throw new Error("full"); };
+    await assert.rejects(blocked.state.forestParticipantId(), /保存林路印记/);
+  }
   assert.equal(first.state.activityDistance(at, { latitude: null, longitude: null }), null, "directory points never become the equator");
   assert.equal(first.state.withinActivityScope(activity(1), null), false);
   const ranged = { ...activity(1), location: at, radius_meters: 50 };
@@ -104,6 +126,46 @@ async function main() {
   const shopMaps = first.state.parseActivityPlacements([sharedShop, { ...sharedShop, id: uuid(4), workspace_id: uuid(904), workspace_name: "Map 4" }], true);
   assert.deepEqual(copy(shopMaps[0].points), copy(shopMaps[1].points), "both maps consume the same fixed activity locations and point IDs");
   assert.notEqual(shopMaps[0].id, shopMaps[1].id, "participation remains scoped to a map association");
+
+  {
+    const session = launch(), page = session.page();
+    const pointConfig = { zone: "plant", capacity: 3, radiusMeters: 20, starter: { species: "memory", title: "梧桐树下" } };
+    const forest = { ...activity(2, "forest", [{ ...point(1), forest: pointConfig }]), workspace_id: uuid(900) };
+    assert.throws(() => session.state.parseActivityPlacements([{ ...forest, points: [point(1)] }]), /林路/);
+    assert.throws(() => session.state.parseActivityPlacements([{ ...forest, config: { maxAccuracyMeters: -1 } }]), /林路/);
+    const settings = { maxLength: 280, plantRadiusMeters: 30, maxAccuracyMeters: 15, wiltDays: 7 };
+    const legacy = { ...forest, config: { ...settings, initialSeeds: 0, repliesPerSeed: 3 } };
+    assert.deepEqual(copy(session.state.parseActivityPlacements([legacy])[0].config), settings);
+    page.setData({ mapConfigReady: true });
+    const refresh = page.refreshActivities();
+    const req = session.respond(200, [forest, { ...forest, id: uuid(3) }, activity(4)]);
+    assert.match(req.url, /&supports_forest=1/);
+    await refresh;
+    assert.equal(page.data.forestActivities.length, 2);
+    assert.deepEqual(copy(session.state.parseActivityPlacements([forest])[0].points[0].forest), pointConfig);
+    assert.equal(page.data.forestActivities[0].points, undefined, "the AR menu does not copy all site details to WXML");
+    assert.ok(page.data.bottomNavItems.some(item => item.key === "forest"));
+    page.onForestOpen({ currentTarget: { dataset: { placement: uuid(3) } } });
+    page.onForestOpen({ detail: { placementId: forest.id, treeId: uuid(7) } });
+    assert.deepEqual(session.calls.urls, [
+      `/pages/forest/forest?organizationId=${uuid(901)}&workspaceId=${uuid(900)}&placementId=${uuid(3)}`,
+      `/pages/forest/forest?organizationId=${uuid(901)}&workspaceId=${uuid(900)}&placementId=${uuid(2)}&treeId=${uuid(7)}`,
+    ]);
+    page.applyActivities([], session.state.nextActivityDiscoverySequence());
+    page.onForestOpen({ detail: { placementId: forest.id, treeId: uuid(8) } });
+    assert.equal(session.calls.urls.length, 2, "a paused placement cannot open from a stale tap");
+    assert.equal(page.data.bottomNavItems.length, 0);
+    session.backend.setConfig({ organizationId: uuid(901) });
+    const all = page.refreshActivities();
+    session.respond(200, [forest]); await all;
+    assert.equal(page.data.forestActivities[0].display_name, "Activity 2 · Map 2");
+    page.onPanelChange({ detail: { id: "forest" } });
+    assert.equal(session.calls.urls.at(-1), `/pages/forest/forest?organizationId=${uuid(901)}&workspaceId=${uuid(900)}&placementId=${uuid(2)}`);
+    session.backend.setConfig({ organizationId: uuid(903) });
+    page.onForestOpen({ detail: { placementId: forest.id } });
+    assert.equal(session.calls.urls.length, 3, "a stale card cannot be reopened in a different team");
+    console.log("PASS 林路 activity parsing, map/team placements, AR deep link and paused entries");
+  }
 
   const sensors = launch(), sensorPage = sensors.page();
   sensorPage._startCompassWatch();

@@ -51,6 +51,7 @@ function buildInitialState() {
     gpsReady: false,
     firstFetchDone: false,
     currentGPS: null,
+    _gpsWatch: null,
     isFetchingAssets: false,
     _worldFetchRequest: null,
     // 导航状态
@@ -156,7 +157,7 @@ Component({
       this._disposed = true;
       this._arReady = false;
       clearTimeout(this._firstFetchTimer);
-      if (this._gpsListener) wx.offLocationChange(this._gpsListener);
+      this.stopGPSWatch();
       this._runtime?.dispose();
       this._modelCache?.dispose();
       this._hugeModelCache?.dispose();
@@ -168,6 +169,7 @@ Component({
   pageLifetimes: {
     hide() {
       this._pageVisible = false;
+      this.stopGPSWatch();
       this._mapConfigEpoch++;
       this._mapConfigRequest = null;
       this._mapConfigReady = false;
@@ -182,7 +184,7 @@ Component({
     show() {
       this._pageVisible = true;
       if (this._scenePreviewMode) this._retrievalPaused = false;
-      else void this.loadMapConfig();
+      else { this.startGPSWatch(); void this.loadMapConfig(); }
       if (this._runtime && !this._sessionActive) this.startAR();
     },
   },
@@ -333,18 +335,22 @@ Component({
       this.createSelectorQuery()
         .select("#ar-canvas")
         .boundingClientRect((rect) => {
-          if (!rect || !this._arReady || this._disposed) return;
+          if (!rect || !this._arReady || this._disposed || this._retrievalPaused) return;
           const x = (touch.clientX - rect.left) / rect.width,
             y = (touch.clientY - rect.top) / rect.height;
           this._tapPoint.set(x * 2 - 1, 1 - y * 2);
           this._raycaster.setFromCamera(this._tapPoint, this._runtime.camera);
           const hits = this._raycaster.intersectObjects(
-            this.nodeList.map((e) => e.node),
+            [...this.nodeList.map((e) => e.node), ...(this._renderModules?.forest?.pickables() || [])],
             true,
           );
           if (hits.length) {
             let node = hits[0].object;
             while (node) {
+              if (node.userData?.forest && node.parent === this._renderModules?.forest?.layer.root) {
+                this.triggerEvent("forestopen", node.userData.forest);
+                return;
+              }
               const entry = this.nodeList.find((e) => e.node === node);
               if (entry) {
                 if (entry.onTap) {

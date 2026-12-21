@@ -40,6 +40,13 @@
         <view class="arrow"></view>
       </view>
     </view>
+    <navigator wx:for="{{forests}}" wx:key="id" url="{{item.url}}" class="card forest-entry">
+      <view class="card-content">
+        <text class="card-title">{{item.name}}</text>
+        <text class="card-desc">林路 · 打开 AR 相机，在真实平面上种树</text>
+      </view>
+      <view class="card-action"><image src="/assets/forest.svg" mode="aspectFit" /></view>
+    </navigator>
   </view>
 
   <view class="footer" wx:if="{{showFooter}}">

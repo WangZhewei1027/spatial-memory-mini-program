@@ -1,5 +1,6 @@
 import type { ArPageContext, DetailEvent } from "./context";
 import { CONFIG, fetchActivities, submitActivityRecord } from "../../../utils/backend";
+import { forestUrl } from "../../../utils/entry-navigation";
 import { reportError } from "../../../utils/report-error";
 import { acceptActivityDiscovery, activityParticipantId, activityRequestKey, danmakuMaxLength, nextActivityDiscoverySequence,
   parseActivityPlacements, withinActivityScope, type ActivityPlacement, type ActivitySubmission } from "../../../utils/activity-state";
@@ -7,6 +8,7 @@ import type { createUiRegistry } from "../../../utils/ar-ui/registry";
 
 export const activityData = {
   textContent: "", isSubmitting: false, canSubmit: false, shopCheckinEnabled: false,
+  forestActivities: [] as (Pick<ActivityPlacement, "id" | "workspace_id" | "display_name"> & { organizationId?: string })[],
   shopActivities: [] as ActivityPlacement[], danmakuActivities: [] as ActivityPlacement[], activeDanmaku: null as ActivityPlacement | null,
   selectedDanmakuIdx: 0, danmakuLimit: 200, danmakuInRange: false, activitiesLoading: false, activitiesError: "",
 };
@@ -24,7 +26,7 @@ export const activityMethods = {
     const workspaceId = CONFIG.workspaceId;
     const organizationId = CONFIG.organizationId;
     if (!organizationId || CONFIG.sceneId) {
-      this.setData({ shopActivities: [], danmakuActivities: [], activeDanmaku: null, shopCheckinEnabled: false, canSubmit: false, activitiesLoading: false, activitiesError: "" });
+      this.setData({ shopActivities: [], forestActivities: [], danmakuActivities: [], activeDanmaku: null, shopCheckinEnabled: false, canSubmit: false, activitiesLoading: false, activitiesError: "" });
       this.syncUI();
       return;
     }
@@ -35,14 +37,14 @@ export const activityMethods = {
       const response = await fetchActivities(workspaceId, organizationId);
       if (response.statusCode !== 200) throw new Error("活动加载失败");
       const activities = parseActivityPlacements(response.data, !workspaceId);
-      if ((this as any)._unloaded || requestId !== (this as any)._activityRequest) return;
+      if ((this as any)._unloaded || requestId !== (this as any)._activityRequest || CONFIG.organizationId !== organizationId || CONFIG.workspaceId !== workspaceId) return;
       this.applyActivities(activities, discoverySequence);
     } catch (error) {
-      if ((this as any)._unloaded || requestId !== (this as any)._activityRequest) return;
+      if ((this as any)._unloaded || requestId !== (this as any)._activityRequest || CONFIG.organizationId !== organizationId || CONFIG.workspaceId !== workspaceId) return;
       if (!this.applyActivities([], discoverySequence)) return;
       console.error("[活动] 加载失败:", error);
       reportError("activities.load", error);
-      this.setData({ shopActivities: [], danmakuActivities: [], activeDanmaku: null, shopCheckinEnabled: false, canSubmit: false, activitiesError: "活动加载失败，点击重试" });
+      this.setData({ shopActivities: [], forestActivities: [], danmakuActivities: [], activeDanmaku: null, shopCheckinEnabled: false, canSubmit: false, activitiesError: "活动加载失败，点击重试" });
       this.selectComponent("#main-frame")?.setNavigationTarget(null);
     } finally {
       if (!(this as any)._unloaded && requestId === (this as any)._activityRequest) {
@@ -66,17 +68,31 @@ export const activityMethods = {
     if (discoverySequence < ((this as any)._appliedActivityDiscovery || 0)) return false;
     if (!acceptActivityDiscovery(discoverySequence)) return false;
     (this as any)._appliedActivityDiscovery = discoverySequence;
+    const forestActivities = activities
+      .filter(a => a.type === "forest" && (!CONFIG.workspaceId || CONFIG.workspaceId === a.workspace_id))
+      .map(({ id, workspace_id, display_name }) => ({ id, workspace_id, display_name, organizationId: CONFIG.organizationId }));
     const shopActivities = activities.filter((activity) => activity.type === "shop_checkin");
     const danmakuActivities = activities.filter((activity) => activity.type === "danmaku");
     const selected = Math.max(0, danmakuActivities.findIndex((activity) => activity.id === this.data.activeDanmaku?.id));
     const activeDanmaku = danmakuActivities[selected] || null;
-    this.setData({ shopActivities, danmakuActivities, activeDanmaku, selectedDanmakuIdx: selected, danmakuLimit: danmakuMaxLength(activeDanmaku),
+    this.setData({ shopActivities, forestActivities, danmakuActivities, activeDanmaku, selectedDanmakuIdx: selected, danmakuLimit: danmakuMaxLength(activeDanmaku),
       shopCheckinEnabled: shopActivities.length > 0 });
     this.selectComponent("#main-frame")?.applyActivityAvailability?.(activities, discoverySequence);
     if (!shopActivities.length) this.selectComponent("#main-frame")?.setNavigationTarget(null);
     this.refreshCanSubmit();
     this.syncUI();
     return true;
+  },
+
+  onForestOpen(event: WechatMiniprogram.CustomEvent) {
+    this.openForest(event.detail?.placementId || event.currentTarget.dataset.placement, event.detail?.treeId);
+  },
+
+  openForest(placementId: string, treeId?: string) {
+    if ((this as any)._unloaded || (this as any)._activityVisible === false || !this.data.mapConfigReady || !CONFIG.organizationId || CONFIG.sceneId) return;
+    const activity = this.data.forestActivities.find(item => item.id === placementId && item.organizationId === CONFIG.organizationId &&
+      (!CONFIG.workspaceId || item.workspace_id === CONFIG.workspaceId));
+    if (activity) wx.navigateTo({ url: forestUrl(CONFIG.organizationId, activity, treeId) });
   },
 
   onDanmakuActivityChange(event: DetailEvent) {
@@ -140,9 +156,12 @@ export function registerActivities(page: ArPageContext, registry: ReturnType<typ
       submit: () => page.submitText(), retry: () => page.refreshActivities(),
       keyboard: payload => page.onKeyboardHeightChange({ detail: payload }), blur: () => page.onComposerBlur(),
     } });
+  const forest = registry.register({ id: "forest", slot: "bottom", order: 40,
+    navigation: { label: "林路", icon: "forest" }, autoExpand: false });
   return { sync() {
     const d = page.data;
+    forest.update({ enabled: d.mapConfigReady && d.forestActivities.length > 0 });
     danmaku.update({ enabled: !!d.activeDanmaku || d.activitiesLoading || !!d.activitiesError, badge: d.activitiesError ? "warning" : "" });
-    danmaku.publishDebug([{ key: "activities", label: "活动", value: d.activitiesError ? "读取失败" : d.activitiesLoading ? "加载中" : `${d.danmakuActivities.length} 留言 / ${d.shopActivities.length} 打卡`, level: d.activitiesError ? "error" : "info", order: 60 }]);
+    danmaku.publishDebug([{ key: "activities", label: "活动", value: d.activitiesError ? "读取失败" : d.activitiesLoading ? "加载中" : `${d.danmakuActivities.length} 留言 / ${d.shopActivities.length} 打卡${d.forestActivities.length ? ` / ${d.forestActivities.length} 林路` : ""}`, level: d.activitiesError ? "error" : "info", order: 60 }]);
   } };
 }

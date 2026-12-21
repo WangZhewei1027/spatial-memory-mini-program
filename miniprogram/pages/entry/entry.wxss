@@ -196,3 +196,9 @@
   width: 500rpx;
   height: 500rpx;
 }
+
+.forest-entry { margin-top: 24rpx; background: #28382e; }
+.forest-entry .card-content { min-width: 0; overflow-wrap: anywhere; }
+.forest-entry .card-desc { color: #b9d6b9; }
+.forest-entry .card-action { flex-shrink: 0; border-color: #528063; margin-left: 22rpx; }
+.forest-entry image { width: 40rpx; height: 40rpx; }

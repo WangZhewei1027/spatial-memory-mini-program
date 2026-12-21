@@ -1,4 +1,19 @@
 <view class="tab-content">
+  <navigator url="/pages/forest/forest" class="grove-entry plant-entry" hover-class="history-row-pressed">
+    <image src="/assets/forest.svg" class="grove-mark" mode="aspectFit" />
+    <view class="history-details">
+      <view class="history-name">林路 · AR 种树</view>
+      <view class="history-meta">用相机找一块平面，种下你的树</view>
+    </view>
+    <view class="list-arrow" aria-hidden="{{true}}"></view>
+  </navigator>
+  <navigator url="/pages/forest/forest?tab=mine" class="grove-entry" hover-class="history-row-pressed">
+    <view class="history-details">
+      <view class="history-name">我的林子</view>
+      <view class="history-meta">查看新留言和共同照料的树</view>
+    </view>
+    <view class="list-arrow" aria-hidden="{{true}}"></view>
+  </navigator>
   <view class="tab-heading" role="heading">浏览记录</view>
   <view wx:if="{{history.length}}" class="history-list">
     <button

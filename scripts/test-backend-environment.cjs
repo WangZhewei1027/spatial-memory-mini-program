@@ -95,6 +95,13 @@ async function main() {
     await backend.fetchActivityRecords("placement", { latitude: 31, longitude: 121 }, 50);
     await backend.fetchActivityProgress("placement", "participant");
     await backend.submitActivityRecord({ placement_id: "placement" });
+    await backend.submitForestAction({ placement_id: "placement", action: "view", participant_id: "private" });
+    assert.equal(calls.at(-1).method, "POST");
+    const mediaPath = "/api/miniapp/forest/media/00000000-0000-4000-8000-000000000002";
+    assert.equal(backend.forestMediaUrl(mediaPath), base + mediaPath);
+    assert.equal(backend.forestMediaUrl("/api/miniapp/forest/media/%2e%2e/other"), "");
+    assert.equal(backend.forestMediaUrl(mediaPath + "?source=participant"), "");
+    assert.equal(backend.forestMediaUrl("https://example.org/photo.jpg"), "");
     await backend.fetchAnchorCandidates({ workspace_id: "workspace" });
     await backend.fetchAnchorContent({ workspace_id: "workspace", anchor_id: "target" });
     assert.match(calls.at(-1).header["X-Client-Id"], /^[A-Za-z0-9_-]{16,64}$/);
@@ -106,10 +113,11 @@ async function main() {
       `${base}/api/miniapp/assets/nearby`,
       `${base}/api/miniapp/assets/scene`,
       `${base}/api/miniapp/assets/huge`,
-      `${base}/api/miniapp/activities?workspace_id=workspace&organization_id=org`,
+      `${base}/api/miniapp/activities?workspace_id=workspace&organization_id=org&supports_forest=1`,
       `${base}/api/miniapp/activity-records?placement_id=placement&user_lat=31&user_lng=121&max_distance_meters=50`,
       `${base}/api/miniapp/activity-progress?placement_id=placement&participant_id=participant`,
       `${base}/api/miniapp/activity-records`,
+      `${base}/api/miniapp/forest`,
       `${base}/api/miniapp/anchors/candidates`,
       `${base}/api/miniapp/anchors/content`,
     ]);
