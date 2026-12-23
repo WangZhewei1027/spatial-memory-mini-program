@@ -385,10 +385,12 @@ function frameLuminance(frame: VpsFrame): ArrayBuffer {
 export async function locateSceneVpsFrame(
   sceneId: string, organizationId: string, versionId: string,
   frame: VpsFrame, intrinsics: OfficeVpsIntrinsics, onTask: (task: WechatMiniprogram.RequestTask) => void,
+  refresh = false,
 ) {
   const frameId = "scene-" + Date.now() + "-" + Math.random().toString(36).slice(2, 9);
   const parameters = { scene_id: sceneId, organization_id: organizationId, version_id: versionId,
-    frame_id: frameId, width: frame.width, height: frame.height, ...intrinsics };
+    frame_id: frameId, width: frame.width, height: frame.height, ...intrinsics,
+    ...(refresh ? { refresh: 1 } : {}) };
   const query = Object.entries(parameters).map(([key, value]) => key + "=" + encodeURIComponent(value)).join("&");
   const response = await new Promise<ApiResponse<any>>((resolve, reject) => {
     const task = wx.request({ url: API_BASE_URL + API_PREFIX + "/scenes/localize?" + query,
@@ -398,7 +400,10 @@ export async function locateSceneVpsFrame(
   });
   if (response.statusCode !== 200) {
     const message = response.statusCode === 409 ? "场景地图已更新，请重新加载场景" :
-      response.statusCode === 404 ? "该场景或定位地图已不可用" : "定位服务暂不可用，正在重试…";
+      response.statusCode === 404 ? "该场景或定位地图已不可用" :
+      // The server explains whether this phone is queued, or the map is still loading or outdated.
+      [422, 429, 503].includes(response.statusCode) && typeof response.data?.error === "string" ? response.data.error :
+      "定位服务暂不可用，正在重试…";
     throw Object.assign(new Error(message), { statusCode: response.statusCode });
   }
   const result = response.data;

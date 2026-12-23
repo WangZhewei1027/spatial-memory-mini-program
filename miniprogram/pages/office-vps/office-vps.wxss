@@ -22,7 +22,8 @@ page { background: #1f1f1f; color: #ebeeeb; }
 .actions button { flex: 1; }
 .primary { background: #b6d9b5; color: #182418; }
 .secondary { background: #394239; color: #e2f0e2; }
-.vps-page button[disabled] { background: #383c38; color: #8b938b; }
+/* WeChat's own disabled style uses !important and would grey out this label. */
+.vps-page button[disabled] { background: #383c38 !important; color: #b1b9b1 !important; }
 .vps-page .link { align-self: flex-start; width: auto; padding: 0 6rpx; background: transparent; color: #c2dec1; }
 .vps-page .reference-toggle { width: 100%; justify-content: space-between; background: transparent; padding: 0; color: #c4d1c4; font-size: 25rpx; }
 .reference-form { gap: 18rpx; }

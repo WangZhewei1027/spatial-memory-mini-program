@@ -43,10 +43,11 @@ class SceneVps {
 
   async query(frame, capture) {
     const request = this.request = {};
-    const host = this.host;
+    const host = this.host, sentAt = Date.now();
+    let interval = 1200;
     try {
       const pose = await locateSceneVpsFrame(host.data.sceneId, host.data.sceneOrganizationId, this.versionId,
-        frame, capture.intrinsics, task => { request.task = task; });
+        frame, capture.intrinsics, task => { request.task = task; }, !!this.anchored);
       if (!this.current(request) || !pose || !host._arReady) return;
       const rootMatrix = alignScene(this.sceneToMap, this.metersPerUnit, pose, capture.worldFromCamera);
       if (!rootMatrix) return;
@@ -69,10 +70,14 @@ class SceneVps {
       if (!this.current(request)) return;
       if ([400, 401, 403, 404, 409, 422, 426].includes(error.statusCode)) this.fail(error.message);
       else if (!this.anchored) host._scenePreviewStatus("localizing", error.message || "正在重试定位…");
+      if (error.statusCode === 429 || error.statusCode === 503) interval = 2000;
     } finally {
       if (this.request === request) {
         this.request = null;
-        this.nextProbeAt = Date.now() + (this.anchored ? 4500 : 1200);
+        // SLAM holds the scene between corrections. A slow answer means a busy server, so ask it less often.
+        if (this.anchored) interval = Math.min(20000, Math.max(4500, 6 * (Date.now() - sentAt)));
+        // Phones that scanned together would otherwise keep arriving together.
+        this.nextProbeAt = Date.now() + interval * (1 + Math.random() * 0.3);
       }
     }
   }

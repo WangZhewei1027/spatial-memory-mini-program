@@ -699,11 +699,11 @@ async function main() {
     const loader = makeLoader(makeWx(), {
       "utils/backend.ts": {
         fetchScenePreview: async () => ({ statusCode: 200, data: manifest }),
-        locateSceneVpsFrame(scene, org, version, frame, params, onTask) {
+        locateSceneVpsFrame(scene, org, version, frame, params, onTask, refresh) {
           assert.deepEqual([scene, org, version], ["dance", "team", "office-r1"]);
           assert.ok(params.fx > 0 && frame.width === 100);
-          return new Promise(resolve => {
-            const request = { resolve, aborted: false };
+          return new Promise((resolve, reject) => {
+            const request = { resolve, reject, refresh, aborted: false };
             requests.push(request); onTask({ abort: () => { request.aborted = true; } });
           });
         },
@@ -723,17 +723,26 @@ async function main() {
       _runtime: { camera, gl: {}, canvas: { width: 100, height: 100 }, session: { isTracking: () => false } },
       _scenePreviewMode: true, _modelCache: fakeCache(T), nodeList: [], _contentEpoch: 1, _arReady: true,
       _allowedAssetIds: new Set(), shadowRoot: new T.Group(), retrievalMode: "gps",
-      getCamTransform: () => camera, triggerEvent() {},
+      getCamTransform: () => camera, triggerEvent(_, detail) { statusMessage = detail.message; },
     };
+    let statusMessage;
     await host._beginScenePreview();
     assert.equal(host._scenePreviewState, "localizing");
     assert.equal(host.placeScenePreview(), false);
-    host._tickScenePreview();
+    host._tickScenePreview(); host._tickScenePreview();
+    await flush();
+    const started = Date.now();
+    requests[0].reject(Object.assign(new Error("此刻定位的人较多，正在排队…"), { statusCode: 429 })); await flush();
+    assert.match(statusMessage, /排队/, "a queued phone says why it waits");
+    host._tickScenePreview(started + 1900); host._tickScenePreview(started + 1950);
+    assert.equal(requests.length, 1, "a busy server is given at least two seconds");
+    host._tickScenePreview(started + 6000);
     camera.position.set(22, 20, 30); camera.updateMatrixWorld();
-    host._tickScenePreview();
+    host._tickScenePreview(started + 6020);
     await flush();
     assert.equal(host.nodeList.length, 0);
-    requests[0].resolve(pose); await flush();
+    requests.at(-1).resolve(pose); await flush();
+    assert.ok(requests.every(request => request.refresh === false), "first fixes keep their place in the queue");
     const player = host._mountedScenePreviewPlayer;
     assert.ok(player && player.state === "playing");
     assert.equal(host.nodeList.length, 1);
@@ -744,7 +753,9 @@ async function main() {
       host._tickScenePreview(now); host._tickScenePreview(now + 20);
       return requests.at(-1);
     }
-    nextQuery().resolve(null); await flush();
+    const correction = nextQuery();
+    assert.equal(correction.refresh, true, "drift corrections give way to phones that see nothing yet");
+    correction.resolve(null); await flush();
     assert.equal(player.state, "playing", "VPS miss keeps SLAM rendering and media playback");
     const stale = nextQuery();
     host._sceneVps.trackingChanged(false);

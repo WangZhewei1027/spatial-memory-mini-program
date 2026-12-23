@@ -125,7 +125,7 @@ async function main() {
   }
 
   {
-    let echo = "correct";
+    let echo = "correct", refresh = null;
     const { backend } = loadBackend("trial", options => {
       const url = new URL(options.url);
       assert.equal(url.origin, "https://www.spatialmemory.online");
@@ -133,16 +133,22 @@ async function main() {
       assert.equal(url.searchParams.get("version_id"), "map-r1");
       assert.equal(options.header["Content-Type"], "application/octet-stream");
       assert.deepEqual(Array.from(new Uint8Array(options.data)), [77, 149]);
+      assert.equal(url.searchParams.get("refresh"), refresh);
+      if (typeof echo === "number") return options.success({ statusCode: echo, data: { error: "正在载入场景地图…" } });
       options.success({ statusCode: 200, data: { ok: true,
         frame_id: echo === "frame" ? "stale" : url.searchParams.get("frame_id"),
         version_id: echo === "map" ? "map-r2" : "map-r1",
         map_from_camera: [[1,0,0,0], [0,1,0,0], [0,0,1,0]],
       } });
     }, "ios");
-    const send = () => backend.locateSceneVpsFrame("scene", "org", "map-r1",
+    const send = corrects => backend.locateSceneVpsFrame("scene", "org", "map-r1",
       { width: 2, height: 1, data: Uint8Array.from([255,0,0,255,0,254,0,255]).buffer },
-      { fx: 2, fy: 2, cx: 1, cy: 0.5 }, () => {});
+      { fx: 2, fy: 2, cx: 1, cy: 0.5 }, () => {}, corrects);
     assert.equal((await send()).length, 3);
+    refresh = "1"; assert.equal((await send(true)).length, 3); refresh = null;
+    for (echo of [422, 429, 503]) await assert.rejects(send(),
+      error => error.statusCode === echo && error.message === "正在载入场景地图…");
+    echo = 409; await assert.rejects(send(), /地图已更新/);
     for (echo of ["frame", "map"]) await assert.rejects(send(), /定位结果/);
     console.log("PASS VPS frames use the normal backend, packed luma and matching map/frame IDs");
   }
