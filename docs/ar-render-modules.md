@@ -2,6 +2,8 @@
 
 渲染层、相机会话和帧循环来自 Web 仓库的共享包 `ar-runtime`（本仓库的 `lib/shared/ar-runtime.js`），手机网页和 iOS 使用同一份实现；`lib/three-runtime/` 下的同名文件只负责接入 VisionKit。`RenderLayers` 管理注册、生命周期、异步代次、节点所有权和逐层合成。`ARRuntime` 仍只创建一个 Canvas、WebGLRenderer 和 VisionKit 会话；渲染器不识别具体业务模块。装配入口为 `components/xr-start/render-modules/index.js`，与页面 UI 注册表分别管理 3D 内容和 WXML slots。
 
+AR 视图自身（`components/xr-start/core.js`、`matching/`、`assets/`、`effects/`、`render-modules/` 和各活动的图层）来自共享包 `ar-features`，由 `npm run sync:shared` 逐文件生成到本仓库；`components/xr-start/index.js` 只是微信组件外壳，负责查找画布、读取触摸坐标并把生命周期交给 `core.js`。
+
 ## 当前模块
 
 | ID | 内容 | 深度策略 | 内容管理 |

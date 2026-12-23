@@ -32,6 +32,8 @@
 
 共享包（`vendor/shared/`）在相邻 Web 仓库的 `packages/` 修改并提交，再到本仓库运行 `npm run sync:shared`；不要直接改快照或生成的 bundle，上传检查会拒绝。
 
+AR 视图的逻辑（`components/xr-start/` 下除 `index.*` 以外的文件、各活动的图层、识别规则）由共享包 `ar-features` 逐文件生成，首行写着来源。要改就改 Web 仓库的 `packages/ar-features/<对应路径>`，其中的平台能力写成 `require("#host/<名字>")`，对应关系在 `scripts/shared-runtime.cjs` 的 `FEATURE_HOST`。`components/xr-start/index.js` 是微信组件外壳，在本仓库修改。
+
 后端请求、扫码参数、错误上报、活动列表和各活动的状态在共享包 `ar-data` 里。`utils/backend.ts`、`utils/report-error.ts`、`utils/activity-state.ts`、`activities/discovery.ts`、`activities/forest/{state,config,location,participant,visits,api}.ts` 只把它接到微信上并保持原有导出；改规则去 Web 仓库，改微信一侧的接法才改这些文件。
 
 [浏览器版](../8thwall-slam-test/README.md)直接编译本仓库的源码。新用到 `wx` 接口、内置组件属性、事件或页面设置时，到 `8thwall-slam-test` 运行 `npm test`，缺少的部分在那里补上。
