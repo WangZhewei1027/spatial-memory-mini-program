@@ -1,4 +1,5 @@
 const { THREE } = require("./runtime");
+const { disposeTree, ModelCache: SharedModelCache } = require("../shared/scene-player");
 let serial = 0;
 function removeFile(path) {
   if (path)
@@ -120,30 +121,6 @@ async function loadTexture(canvas, uri, buffer, mimeType) {
   } finally {
     if (buffer || path !== uri) removeFile(path);
   }
-}
-function disposeTree(root, { shared = false } = {}) {
-  const geometries = new Set(),
-    materials = new Set(),
-    textures = new Set();
-  function visit(node) {
-    if (!shared && node.userData?.sharedModel) {
-      node.traverse((child) => child.skeleton?.dispose());
-      return;
-    }
-    if (node.geometry) geometries.add(node.geometry);
-    for (const mat of [].concat(node.material || [])) {
-      materials.add(mat);
-      for (const value of Object.values(mat))
-        if (value?.isTexture) textures.add(value);
-      for (const uniform of Object.values(mat.uniforms || {}))
-        if (uniform.value?.isTexture) textures.add(uniform.value);
-    }
-    for (const child of node.children || []) visit(child);
-  }
-  if (root) visit(root);
-  textures.forEach((t) => t.dispose());
-  materials.forEach((m) => m.dispose());
-  geometries.forEach((g) => g.dispose());
 }
 function unpackGLTF(bytes) {
   const view = new DataView(bytes);
@@ -270,69 +247,29 @@ async function loadGLTF(canvas, url) {
     throw error;
   }
 }
-class ModelCache {
+/** The shared model cache with this platform's loader. Every caller gets its own clone. */
+class ModelCache extends SharedModelCache {
   constructor(canvas, max = 8, loader = loadGLTF) {
+    super({
+      load: (url) => loader(canvas, url),
+      capacity: max,
+      closedMessage: "模型缓存已关闭",
+    });
     this.canvas = canvas;
-    this.max = max;
-    this.loader = loader;
-    this.items = new Map();
-    this.closed = false;
   }
   async acquire(url) {
-    if (this.closed) throw new Error("模型缓存已关闭");
-    let entry = this.items.get(url);
-    if (!entry) {
-      entry = { refs: 0, usedAt: Date.now(), gltf: null };
-      entry.promise = this.loader(this.canvas, url)
-        .then((gltf) => {
-          entry.gltf = gltf;
-          if (this.closed) {
-            disposeTree(gltf.scene, { shared: true });
-            throw new Error("模型加载已取消");
-          }
-          return gltf;
-        })
-        .catch((error) => {
-          if (this.items.get(url) === entry) this.items.delete(url);
-          throw error;
-        });
-      this.items.set(url, entry);
-    }
-    entry.refs++;
-    entry.usedAt = Date.now();
-    let released = false;
-    const release = () => {
-      if (released) return;
-      released = true;
-      entry.refs--;
-      this.trim();
-    };
+    const handle = super.acquire(url);
     try {
-      const gltf = await entry.promise;
-      if (this.closed) throw new Error("模型缓存已关闭");
+      const gltf = await handle.ready;
+      // The cache may close between the load and this caller's turn.
+      if (this.closed) throw new Error(this.closedMessage);
       const object = THREE.cloneSkinned(gltf.scene);
       object.userData.sharedModel = true;
-      return { object, animations: gltf.animations, release };
+      return { object, animations: gltf.animations, release: handle.release };
     } catch (error) {
-      release();
+      handle.release();
       throw error;
     }
-  }
-  trim() {
-    const idle = [...this.items]
-      .filter(([, item]) => item.refs === 0 && item.gltf)
-      .sort((a, b) => a[1].usedAt - b[1].usedAt);
-    for (const [url, item] of idle) {
-      if (this.items.size <= this.max) break;
-      this.items.delete(url);
-      disposeTree(item.gltf.scene, { shared: true });
-    }
-  }
-  dispose() {
-    this.closed = true;
-    for (const item of this.items.values())
-      if (item.gltf) disposeTree(item.gltf.scene, { shared: true });
-    this.items.clear();
   }
 }
 module.exports = {

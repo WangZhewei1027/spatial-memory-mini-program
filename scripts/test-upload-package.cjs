@@ -32,6 +32,20 @@ test('the main project uploads directly with all production models and Worker fi
   assert.equal('release:stage' in readJSON(path.join(root, 'package.json')).scripts, false);
 });
 
+test('the shared runtime is built from an intact snapshot of the Web packages', () => {
+  const shared = require('./shared-runtime.cjs');
+  const manifest = readJSON(path.join(shared.snapshot, 'manifest.json'));
+  assert.deepEqual(Object.keys(manifest.packages), shared.PACKAGES);
+  assert.match(manifest.source.commit, /^[0-9a-f]{40}$/);
+  // Uncommitted Web code is reported on its own, so development can continue between commits.
+  assert.deepEqual(shared.sharedRuntimeProblems().filter(problem => !problem.includes('未提交')), []);
+  // Other test files load these files while this one runs, so changes are presented, not written.
+  const changed = file => ({ read: target => Buffer.concat([fs.readFileSync(target), Buffer.from(target === file ? '\n// edited in place\n' : '')]) });
+  assert.match(shared.sharedRuntimeProblems(changed(path.join(shared.snapshot, 'scene-player/pivot.js'))).join('\n'), /scene-player 与记录的校验值不一致/);
+  assert.match(shared.sharedRuntimeProblems(changed(path.join(root, 'miniprogram/lib/three-runtime/vendor/three.js'))).join('\n'), /three\.js 不是由当前共享包快照打包的/);
+  assert.match(shared.sharedRuntimeProblems(changed(path.join(root, 'miniprogram/lib/scene-runtime/vendor/scene-core.js'))).join('\n'), /scene-core\.js 不是由当前共享包快照打包的/);
+});
+
 function fixture(t) {
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'miniapp-upload-'));
   t.after(() => fs.rmSync(project, { recursive: true, force: true }));

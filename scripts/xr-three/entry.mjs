@@ -13,4 +13,7 @@ export { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 export function decodeUTF8(bytes) { return new TextDecoder().decode(bytes); }
 
-export { createSceneLighting, renderSceneContent, DEFAULT_SCENE_LIGHTING, lightingIssues, createTextTexture } from '@spatial-memory/scene-lighting';
+// Shared packages from the Web repository (vendor/shared, see scripts/shared-runtime.cjs).
+// They are bundled here so the mini program carries exactly one copy of Three.
+export { createSceneLighting, renderSceneContent, DEFAULT_SCENE_LIGHTING, lightingIssues, createTextTexture } from '../../vendor/shared/scene-lighting/index.js';
+export * as ScenePlayer from '../../vendor/shared/scene-player/index.js';

@@ -35,6 +35,9 @@
     "build:image-matcher": "node scripts/build-image-matcher.cjs",
     "test:image-matcher": "node --test scripts/test-image-matcher.cjs",
     "build:three-runtime": "node scripts/build-three-runtime.cjs",
+    "sync:shared": "node scripts/sync-shared.cjs",
+    "dev:shared": "node scripts/sync-shared.cjs --watch",
+    "check:shared": "node scripts/sync-shared.cjs --check",
     "check:upload": "node scripts/check-upload-package.cjs",
     "test:package": "node --test scripts/test-upload-package.cjs"
   },
@@ -51,9 +54,5 @@
     "text-encoding": "0.7.0",
     "three": "0.183.2",
     "typescript": "5.9.3"
-  },
-  "dependencies": {
-    "@spatial-memory/scene-core": "file:vendor/spatial-memory-scene-core-2.7.0.tgz",
-    "@spatial-memory/scene-lighting": "file:vendor/spatial-memory-scene-lighting-1.1.0.tgz"
   }
 }

@@ -73,7 +73,8 @@ module.exports = { uploadProblems, packageSizes };
 if (require.main === module) {
   try {
     const root = path.resolve(__dirname, "..");
-    const problems = uploadProblems(root);
+    // The shared runtime must be the one built from the recorded Web commit.
+    const problems = [...uploadProblems(root), ...require("./shared-runtime.cjs").sharedRuntimeProblems()];
     if (problems.length) throw new Error(problems.join("\n- "));
     console.log("[upload] 主项目检查通过，直接上传当前项目；ignore/ 位于 miniprogramRoot 之外。");
     for (const [name, bytes] of Object.entries(packageSizes(root))) console.log(`  ${name}: ${(bytes / 1024 / 1024).toFixed(2)} MB（源文件，实际包大小以开发者工具为准）`);

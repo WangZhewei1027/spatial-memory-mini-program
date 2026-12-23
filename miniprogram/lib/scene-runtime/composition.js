@@ -2,26 +2,11 @@
 // The host owns placement/frame scheduling; this player owns every loaded instance.
 const { THREE } = require("../three-runtime/runtime");
 const { createSceneCore, clipTime: coreClipTime, samplePresentation, sampleSpatialAudio, mediaPreloadIds } = require("./vendor/scene-core");
-const { disposeTree } = require("../three-runtime/resources");
-const { groundOffset } = require("../three-runtime/pivot");
+const { disposeTree, groundPivot, isolateMaterials, materialRecord, applyOpacity, selectClip, startClip } = require("../shared/scene-player");
 const { validateManifest } = require("./manifest");
 
 function clipTime(local, clipDuration, loop) {
   return coreClipTime(local, { startSeconds: 0, loop }, clipDuration);
-}
-function selectClip(animations, animation) {
-  if (!animation || typeof animation !== "object") return null;
-  if (Number.isInteger(animation.clipIndex)) return animations[animation.clipIndex] || null;
-  if (typeof animation.clipName === "string") {
-    let found = null;
-    for (const clip of animations) {
-      if (clip.name !== animation.clipName) continue;
-      if (found) return null;
-      found = clip;
-    }
-    return found;
-  }
-  return null;
 }
 function tagError(error, fields) {
   return Object.assign(error instanceof Error ? error : new Error(error?.errMsg || String(error)), fields);
@@ -176,20 +161,11 @@ function createCompositionPlayer(manifest, { modelCache, canvas = modelCache?.ca
         instances.push(entry); acquired.splice(acquired.indexOf(loaded), 1);
         if (handle) {
           // A model clone shares cache materials; fade settings must never mutate another instance.
-          const materials = new Map();
-          const independent = original => {
-            if (!materials.has(original)) {
-              const material = original.clone(); materials.set(original, material);
-              entry.materials.push({ material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite });
-            }
-            return materials.get(original);
-          };
-          object.traverse(node => { if (node.material) node.material = Array.isArray(node.material) ? node.material.map(independent) : independent(node.material); });
-          const pivot = new THREE.Group(); pivot.name = "pivot";
-          groundOffset(object, pivot.position); pivot.add(object); instanceRoot.add(pivot);
+          entry.materials = isolateMaterials(object);
+          instanceRoot.add(groundPivot(object));
         } else {
           instanceRoot.add(object);
-          entry.materials = (surface.materials || []).map(material => ({ material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite }));
+          entry.materials = (surface.materials || []).map(materialRecord);
         }
         (groups.get(inst.parent) || root).add(instanceRoot);
       }
@@ -198,8 +174,7 @@ function createCompositionPlayer(manifest, { modelCache, canvas = modelCache?.ca
         if (inst.animation == null) continue;
         const clip = selectClip(handle.animations || [], inst.animation);
         if (!clip || !(clip.duration > 0)) throw tagError(new Error(`实例 ${inst.id} 指定的 clip 不存在、名称不唯一或时长无效`), { alias, instanceId: inst.id, kind: "animation" });
-        const mixer = new THREE.AnimationMixer(handle.object), action = mixer.clipAction(clip);
-        action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; action.enabled = true; action.play();
+        const mixer = new THREE.AnimationMixer(handle.object), action = startClip(mixer, clip);
         entry.mixer = mixer; entry.action = action;
         animated.push({ action, mixer, startSeconds: inst.animation.startSeconds, loop: inst.animation.loop, clipDuration: clip.duration, lastClip: -1 });
       }
@@ -238,12 +213,7 @@ function createCompositionPlayer(manifest, { modelCache, canvas = modelCache?.ca
         currentEntry = entry;
         const presentation = samplePresentation(entry.inst, time, duration);
         entry.instanceRoot.visible = presentation.visible;
-        for (const original of entry.materials) {
-          const transparent = original.transparent || presentation.opacity < 1;
-          if (original.material.transparent !== transparent) { original.material.transparent = transparent; original.material.needsUpdate = true; }
-          original.material.opacity = original.opacity * presentation.opacity;
-          original.material.depthWrite = original.depthWrite && presentation.opacity === 1;
-        }
+        applyOpacity(entry.materials, presentation.opacity);
         if (camera && entry.inst.media?.spatial?.enabled) {
           entry.worldPosition.setFromMatrixPosition(entry.instanceRoot.matrixWorld);
           const spatial = sampleSpatialAudio(entry.inst.media.spatial, entry.worldPosition, listener);

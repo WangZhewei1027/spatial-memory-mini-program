@@ -31,7 +31,7 @@ GPS、巨大模型、商户及识别点接口返回地图 Placement，返回值�
 
 运行时接收 `schemaVersion: 4/5/7/8/9` 的 composition manifest；后端将 schema 6 编辑文档编译为播放协议，不是资产内容版本。旧平铺模型为 4，带分组模型为 5，包含文字、媒体或出入场的演出为 7，透明度、音量关键帧或空间音频为 8，显式保存观看位置为 9。协议 9 必须包含有限 XYZ `viewerPosition`，水平 X/Z 不能同时为零；省略观看位置的既有场景使用共享默认位置。发布这些 Web 新功能时须配套发布本播放器，旧小程序会拒绝不支持的协议。资源、实例、关键帧数量、演出时长及分组层数不设业务上限。校验保留有限数值、正尺寸/速率、非负时间、透明度/音量 0–1、引用完整性及显式 visited 循环检测。实例独立克隆，使用米制 `position`、Euler XYZ 弧度 `rotation` 和 `scale`，不归一化尺寸。Web 旋转字段显示度，保存与两端采样使用弧度并保留多圈值。
 
-`lib/scene-runtime/composition.js` 使用与 Web 同源的零依赖 `@spatial-memory/scene-core` 2.7.0。实例结构为 instanceRoot → `pivot` → GLB：`lib/three-runtime/pivot.js` 的 `groundOffset` 按包围盒把底部中心对齐到实例原点，与 Web 场景编辑器同一规则；普通地图模型的尺寸归一化不适用于 Scene，偏移在 AnimationMixer 驱动的子树之外。schema 5 清单可带 `groups`：分组是带变换和轨道的空 `THREE.Group`，实例和子分组按 `parent` 挂到对应分组下，Core 用同一时钟采样分组与实例；schema 4 平铺清单从不构建分组。每实例可选 `tracks` 保存 9 个变换通道，以及 schema 8 的 `opacity`、`volume` 数值关键帧（音量仅用于音频/视频）：`{ time, value, handles: [inX, inY, outX, outY], connectedRight }`；time 为秒，`connectedRight: false` 表示保持到下一关键帧，其余使用左右相邻帧的 Bezier 出/入柄采样。没有轨道时使用静态姿态。GLB 动画继续由 Three.AnimationMixer 求值。每个播放器持有独立 Core，`dispose` 清空订阅、绑定与内容引用；宿主释放模型、媒体资源和帧时钟。暂停不推进时间；循环保留跨边界余量；结束冻结。地图、识别命中和扫码查看的 Scene 共用同一套加载与挂载（`assets/scene.js`），放置后自动播放，轻触画面不控制播放；独立场景预览页提供播放和从头播放按钮。整场登记一个 `nodeList` 条目，容量桶最多 1 场，替换时整场回收。实例不参与普通素材斥力。任一资源、动画片段或播放中的画面解码失败会释放整场并报告错误（视频音轨失败只降级为无声）；已挂载失败场景也会退出容量队列。
+`lib/scene-runtime/composition.js` 使用与 Web 同源的零依赖 `@spatial-memory/scene-core` 2.7.0。实例结构为 instanceRoot → `pivot` → GLB：共享包 `scene-player` 的 `groundPivot` 按包围盒把底部中心对齐到实例原点，Web 场景编辑器调用同一个函数；独立材质与淡入淡出、动画片段的选取、模型缓存与释放也来自这个包（`lib/shared/scene-player.js`）。普通地图模型的尺寸归一化不适用于 Scene，偏移在 AnimationMixer 驱动的子树之外。schema 5 清单可带 `groups`：分组是带变换和轨道的空 `THREE.Group`，实例和子分组按 `parent` 挂到对应分组下，Core 用同一时钟采样分组与实例；schema 4 平铺清单从不构建分组。每实例可选 `tracks` 保存 9 个变换通道，以及 schema 8 的 `opacity`、`volume` 数值关键帧（音量仅用于音频/视频）：`{ time, value, handles: [inX, inY, outX, outY], connectedRight }`；time 为秒，`connectedRight: false` 表示保持到下一关键帧，其余使用左右相邻帧的 Bezier 出/入柄采样。没有轨道时使用静态姿态。GLB 动画继续由 Three.AnimationMixer 求值。每个播放器持有独立 Core，`dispose` 清空订阅、绑定与内容引用；宿主释放模型、媒体资源和帧时钟。暂停不推进时间；循环保留跨边界余量；结束冻结。地图、识别命中和扫码查看的 Scene 共用同一套加载与挂载（`assets/scene.js`），放置后自动播放，轻触画面不控制播放；独立场景预览页提供播放和从头播放按钮。整场登记一个 `nodeList` 条目，容量桶最多 1 场，替换时整场回收。实例不参与普通素材斥力。任一资源、动画片段或播放中的画面解码失败会释放整场并报告错误（视频音轨失败只降级为无声）；已挂载失败场景也会退出容量队列。
 
 ### 演出素材与同一时间轴
 
@@ -82,6 +82,6 @@ AR 声音按媒体播放：iOS 静音开关打开时仍应出声，并且走扬�
 
 播放 schema 10 支持完整 `content.lighting`，可同时包含 `viewerPosition`。在分配资源前校验颜色、枚举、数值范围和完整字段；旧版本不能携带灯光设置。现有 4/5/7/8/9 场景继续播放并使用共用默认灯光。
 
-生产 Three 固定为 0.183.2，与 Web 相同。`@spatial-memory/scene-lighting` 的固定本地包随 `build:three-runtime` 打入 runtime，共用 sRGB、无色调映射、曝光 1、无阴影、无 MSAA、预计算的摄影棚环境贴图和文字栅格化。环境贴图随包发布，不在手机上生成，因此不依赖半浮点渲染目标；带透明玻璃的模型会先复制相机画面，透过玻璃看到实景。灯光与环境方向随 Scene 放置旋转，多场景分次绘制且共享深度缓冲，独立灯光不会串扰；相机背景仍由 VisionKit 绘制。环境贴图由 ARRuntime 拥有并释放。Web 新灯光配置上线前先发布此播放器。
+生产 Three 固定为 0.183.2，与 Web 相同。共享包 `scene-lighting` 与 `scene-player` 的快照（`vendor/shared/`）随 `build:three-runtime` 打入 runtime，共用 sRGB、无色调映射、曝光 1、无阴影、无 MSAA、预计算的摄影棚环境贴图和文字栅格化。环境贴图随包发布，不在手机上生成，因此不依赖半浮点渲染目标；带透明玻璃的模型会先复制相机画面，透过玻璃看到实景。灯光与环境方向随 Scene 放置旋转，多场景分次绘制且共享深度缓冲，独立灯光不会串扰；相机背景仍由 VisionKit 绘制。环境贴图由 ARRuntime 拥有并释放。Web 新灯光配置上线前先发布此播放器。
 
 Web `test:cross-runtime` 包含相同 GPU 和投影下的实际两端 renderer 像素对比；真机还需验证相机背景、反光/粗糙/玻璃模型与多 Scene 同屏。Node 替身和浏览器 GPU 对比不替代原生手机验收。

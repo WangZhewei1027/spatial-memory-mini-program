@@ -34,8 +34,8 @@ npm run test:scene-memory
 
 `npm test` 使用本地 fixture 和微信 API 替身，不替代真机网络、相机、原生视频解码与音画同步验收。完整脚本以 `package.json` 为准。
 
-修改 Three bundle 后运行 `npm run build:three-runtime`；更新共享 Core 按相邻 Web 仓库的 `packages/scene-core/README.md` 更新 npm pack 快照，再运行 `npm run build:scene-core`。生成 bundle 提交在仓库中，开发者工具无需再次构建 npm。
+场景播放与渲染规则写在相邻 Web 仓库的 `packages/`，本仓库不直接修改。Web 仓库提交后运行 `npm run sync:shared`：共享包复制到 `vendor/shared/`，并重新生成 `lib/three-runtime/vendor/three.js` 和 `lib/scene-runtime/vendor/scene-core.js`。联调时用 `npm run dev:shared` 监视 Web 仓库并自动同步；`npm run check:shared` 报告快照是否落后。只改 Three 的导出清单时运行 `npm run build:three-runtime`。快照与生成的 bundle 都提交在仓库中，开发者工具无需再次构建 npm。
 
-体验版／正式版直接上传当前项目根目录。`npm run check:upload` 检查页面、Worker 和强制打包资源；实验目录不进入上传包。详见[上传体验版／正式版](docs/local-development.md#上传体验版正式版)。
+体验版／正式版直接上传当前项目根目录。`npm run check:upload` 检查页面、Worker、强制打包资源，以及共享包快照与 bundle 是否一致；实验目录不进入上传包。详见[上传体验版／正式版](docs/local-development.md#上传体验版正式版)。
 
 文档入口见[文档索引](docs/README.md)。`ignore/xr-frame-demo-master/` 是上游参考工程，不属于正式小程序。
