@@ -74,9 +74,12 @@ function bundleThreeRuntime() {
     inject: ['scripts/xr-three/text-decoder.mjs'],
   });
 }
+/**
+ * The scene player in the Three bundle needs Scene core, so the bundle carries it.
+ * This file keeps the old path without a second copy in the upload package.
+ */
 function bundleSceneCore() {
-  return buildSync({ absWorkingDir: root, entryPoints: [path.join(snapshot, 'scene-core/index.js')], write: false, bundle: true,
-    format: 'cjs', platform: 'neutral', mainFields: ['main'], target: 'es2018', minify: true, legalComments: 'eof' });
+  return { outputFiles: [{ contents: Buffer.from('module.exports = require("../../three-runtime/vendor/three").SceneCore;\n') }] };
 }
 function buildThreeRuntime() {
   const result = bundleThreeRuntime(), code = result.outputFiles[0].contents;

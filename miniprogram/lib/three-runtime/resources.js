@@ -1,5 +1,5 @@
 const { THREE } = require("./runtime");
-const { disposeTree, ModelCache: SharedModelCache } = require("../shared/scene-player");
+const { disposeTree, ModelCache: SharedModelCache, loadGLTF: sharedLoadGLTF, unpackGLTF, resolveURI } = require("../shared/scene-player");
 let serial = 0;
 function removeFile(path) {
   if (path)
@@ -58,21 +58,6 @@ async function readBytes(uri) {
     if (path !== uri) removeFile(path);
   }
 }
-function resolveURI(uri, base) {
-  if (/^(https?:|wxfile:|data:|file:)/.test(uri)) return uri;
-  const remote = base.match(/^(https?:\/\/[^/]+)(\/.*)?$/);
-  if (remote && uri.startsWith("/")) return remote[1] + uri;
-  if (uri.startsWith("/")) return uri;
-  const combined = base.slice(0, base.lastIndexOf("/") + 1) + uri;
-  // Resolve ../ segments without relying on a browser URL global.
-  const parts = combined.split("/"),
-    output = [];
-  for (const part of parts) {
-    if (part === "..") output.pop();
-    else if (part !== ".") output.push(part);
-  }
-  return output.join("/");
-}
 function imageFromPath(canvas, path) {
   return new Promise((resolve, reject) => {
     const image = canvas.createImage();
@@ -122,130 +107,12 @@ async function loadTexture(canvas, uri, buffer, mimeType) {
     if (buffer || path !== uri) removeFile(path);
   }
 }
-function unpackGLTF(bytes) {
-  const view = new DataView(bytes);
-  if (bytes.byteLength >= 12 && view.getUint32(0, true) === 0x46546c67) {
-    if (
-      view.getUint32(4, true) !== 2 ||
-      view.getUint32(8, true) > bytes.byteLength
-    )
-      throw new Error("无效 GLB");
-    let json, binary;
-    for (let offset = 12; offset + 8 <= bytes.byteLength; ) {
-      const length = view.getUint32(offset, true),
-        type = view.getUint32(offset + 4, true);
-      if (offset + 8 + length > bytes.byteLength)
-        throw new Error("GLB chunk 越界");
-      const chunk = bytes.slice(offset + 8, offset + 8 + length);
-      if (type === 0x4e4f534a)
-        json = JSON.parse(
-          THREE.decodeUTF8(new Uint8Array(chunk)).replace(/\0+$/, ""),
-        );
-      if (type === 0x004e4942) binary = chunk;
-      offset += 8 + length;
-    }
-    if (!json) throw new Error("GLB 缺少 JSON");
-    return { json, binary };
-  }
-  return { json: JSON.parse(THREE.decodeUTF8(new Uint8Array(bytes))) };
-}
-// GLTFLoader plugin handles platform resources; no global fetch/Blob/document.
-async function loadGLTF(canvas, url) {
-  const { json, binary } = unpackGLTF(await readBytes(url));
-  const unsupported = ["KHR_draco_mesh_compression", "EXT_meshopt_compression"];
-  for (const name of unsupported)
-    if ((json.extensionsRequired || []).includes(name))
-      throw new Error(`模型使用 ${name}，请导出未压缩 GLB 后重试`);
-  // Resolve all buffers once, including external .bin. Plugin serves bufferViews.
-  const buffers = await Promise.all(
-    (json.buffers || []).map((buffer, index) =>
-      buffer.uri
-        ? readBytes(resolveURI(buffer.uri, url))
-        : index === 0 && binary
-          ? Promise.resolve(binary)
-          : Promise.reject(new Error("模型缺少 buffer")),
-    ),
+// glTF parsing is shared with the Web; this platform reads the bytes and decodes the images.
+function loadGLTF(canvas, url) {
+  return sharedLoadGLTF(
+    { readBytes, loadTexture: ({ uri = "", buffer, mimeType }) => loadTexture(canvas, uri, buffer, mimeType) },
+    url,
   );
-  for (const texture of json.textures || []) {
-    const extensions = texture.extensions || {};
-    if (extensions.EXT_texture_webp)
-      texture.source = extensions.EXT_texture_webp.source;
-    if (extensions.KHR_texture_basisu && texture.source == null)
-      throw new Error("模型仅包含 KTX2 纹理，请导出 PNG/JPEG/WebP 纹理");
-    delete extensions.EXT_texture_webp;
-    delete extensions.KHR_texture_basisu;
-  }
-  json.extensionsRequired = (json.extensionsRequired || []).filter(
-    (name) => !["EXT_texture_webp", "KHR_texture_basisu"].includes(name),
-  );
-  const filter = {
-    9728: THREE.NearestFilter,
-    9729: THREE.LinearFilter,
-    9984: THREE.NearestMipmapNearestFilter,
-    9985: THREE.LinearMipmapNearestFilter,
-    9986: THREE.NearestMipmapLinearFilter,
-    9987: THREE.LinearMipmapLinearFilter,
-  };
-  const wrap = {
-    33071: THREE.ClampToEdgeWrapping,
-    33648: THREE.MirroredRepeatWrapping,
-    10497: THREE.RepeatWrapping,
-  };
-  const ownedTextures = new Set();
-  let failed = false;
-  const getView = (index) => {
-    const def = json.bufferViews[index],
-      buffer = buffers[def.buffer],
-      offset = def.byteOffset || 0;
-    if (!buffer || offset + def.byteLength > buffer.byteLength)
-      throw new Error("模型 bufferView 越界");
-    return buffer.slice(offset, offset + def.byteLength);
-  };
-  const loader = new THREE.GLTFLoader();
-  loader.register(() => ({
-    name: "MINIPROGRAM_RESOURCES",
-    loadBufferView(index) {
-      return Promise.resolve(getView(index));
-    },
-    async loadTexture(index) {
-      const def = json.textures[index],
-        source = json.images[def.source];
-      if (!source) throw new Error("模型纹理缺少图片来源");
-      const texture =
-        source.bufferView != null
-          ? await loadTexture(
-              canvas,
-              "",
-              getView(source.bufferView),
-              source.mimeType,
-            )
-          : await loadTexture(canvas, resolveURI(source.uri, url));
-      if (failed) {
-        texture.dispose();
-        throw new Error("模型加载已取消");
-      }
-      ownedTextures.add(texture);
-      texture.flipY = false;
-      // GLTFLoader sets SRGB only for color/emissive maps; normal/metallic stay linear.
-      texture.colorSpace = "";
-      const sampler = json.samplers?.[def.sampler] || {};
-      texture.magFilter = filter[sampler.magFilter] || THREE.LinearFilter;
-      texture.minFilter =
-        filter[sampler.minFilter] || THREE.LinearMipmapLinearFilter;
-      texture.wrapS = wrap[sampler.wrapS] || THREE.RepeatWrapping;
-      texture.wrapT = wrap[sampler.wrapT] || THREE.RepeatWrapping;
-      return texture;
-    },
-  }));
-  try {
-    return await new Promise((resolve, reject) =>
-      loader.parse(JSON.stringify(json), "", resolve, reject),
-    );
-  } catch (error) {
-    failed = true;
-    ownedTextures.forEach((t) => t.dispose());
-    throw error;
-  }
 }
 /** The shared model cache with this platform's loader. Every caller gets its own clone. */
 class ModelCache extends SharedModelCache {
@@ -257,19 +124,8 @@ class ModelCache extends SharedModelCache {
     });
     this.canvas = canvas;
   }
-  async acquire(url) {
-    const handle = super.acquire(url);
-    try {
-      const gltf = await handle.ready;
-      // The cache may close between the load and this caller's turn.
-      if (this.closed) throw new Error(this.closedMessage);
-      const object = THREE.cloneSkinned(gltf.scene);
-      object.userData.sharedModel = true;
-      return { object, animations: gltf.animations, release: handle.release };
-    } catch (error) {
-      handle.release();
-      throw error;
-    }
+  acquire(url) {
+    return this.instance(url);
   }
 }
 module.exports = {
