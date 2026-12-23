@@ -146,7 +146,7 @@ async function main() {
     page.setData({ mapConfigReady: true });
     const refresh = page.refreshActivities();
     const req = session.respond(200, [forest, { ...forest, id: uuid(3) }, activity(4)]);
-    assert.match(req.url, /&supports_forest=1/);
+    assert.match(req.url, /&skips_unknown_types=1&supports_forest=1$/);
     await refresh;
     assert.equal(page.data.forestActivities.length, 2);
     assert.deepEqual(copy(session.state.parseActivityPlacements([forest])[0].points[0].forest), pointConfig);

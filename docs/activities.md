@@ -25,7 +25,7 @@
 
 活动列表只在 [`activities/discovery.ts`](../miniprogram/activities/discovery.ts) 请求和解析。地图 AR 页、AR 组件、入口页和林路页各自决定何时刷新，都调用其中的 `requestActivities`。两次请求的回答可能乱序，每次请求取一个序号，只应用不比已应用的更旧的回答。
 
-服务端返回本版本不认识的活动类型时，这一项被跳过，并以 `activities.unknownType` 上报一次，其余活动照常显示。
+服务端返回本版本不认识的活动类型时，这一项被跳过，并以 `activities.unknownType` 上报一次，其余活动照常显示。每次请求还带 `skips_unknown_types=1`，告诉服务端本版本会跳过未知类型；以后新增的活动只返回给带这个标记的版本，旧版本不会收到。
 
 新增一种活动的步骤：
 

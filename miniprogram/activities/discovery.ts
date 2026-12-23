@@ -11,6 +11,12 @@ import { fetchActivities } from "../utils/backend";
 import { reportError } from "../utils/report-error";
 import { UUID, activityObject, validActivityLocation, type ActivityLocation, type ActivityPlacement, type ActivityPoint } from "../utils/activity-state";
 
+/**
+ * Tells the server that this version leaves out kinds it does not know.
+ * A kind added later is sent only to clients that say so; older versions fail on an unknown type.
+ */
+const SKIPS_UNKNOWN_TYPES = "skips_unknown_types=1";
+
 let discoverySequence = 0;
 let appliedDiscoverySequence = 0;
 
@@ -71,7 +77,7 @@ export function parseActivityPlacements(value: unknown, showWorkspace = false): 
  * Throws when the server refuses or the answer is malformed.
  */
 export async function requestActivities(organizationId: string, workspaceId?: string, showWorkspace = !workspaceId): Promise<ActivityPlacement[]> {
-  const flags = activityDefinitions().map(definition => definition.listQuery).filter(Boolean) as string[];
+  const flags = [SKIPS_UNKNOWN_TYPES, ...activityDefinitions().map(definition => definition.listQuery).filter(Boolean) as string[]];
   const response = await fetchActivities(workspaceId, organizationId, flags);
   // `statusCode` tells a refusal by the server from a network or format error.
   if (response.statusCode !== 200) throw Object.assign(new Error("活动加载失败"), { statusCode: response.statusCode });
