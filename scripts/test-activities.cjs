@@ -45,7 +45,7 @@ function launch(storage = new Map()) {
   const modules = new Map();
   modules.set(path.join(root, "utils/backend-environment.ts"), { exports: { resolveBackendBaseUrl: () => "https://example.test" } });
   // Error reports are covered by test-backend-environment; record them here.
-  modules.set(path.join(root, "utils/report-error.ts"), { exports: { reportError: (source, error) => calls.reports.push({ source, message: error?.message || String(error) }) } });
+  modules.set(path.join(root, "utils/report-error.ts"), { exports: { reportError: (source, error) => calls.reports.push({ source, message: error?.errMsg || error?.message || String(error) }) } });
   function load(file) {
     if (!path.extname(file)) file += fs.existsSync(file + ".ts") ? ".ts" : ".js";
     if (modules.has(file)) return modules.get(file).exports;

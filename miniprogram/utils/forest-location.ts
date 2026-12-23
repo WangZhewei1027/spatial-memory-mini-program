@@ -44,7 +44,7 @@ export function forestFix(result: LocationSample): ForestFix | null {
   return { latitude: result.latitude, longitude: result.longitude, accuracy };
 }
 
-export function locateForest(): Promise<ForestFix> {
+function readFix(): Promise<ForestFix> {
   return new Promise((resolve, reject) => wx.getLocation({
     type: "wgs84", isHighAccuracy: true, highAccuracyExpireTime: 5000,
     success(result) {
@@ -58,6 +58,17 @@ export function locateForest(): Promise<ForestFix> {
         ? new ForestLocationDenied(message) : new Error(message));
     },
   }));
+}
+
+// The first reading after opening GPS is often far coarser than the next ones.
+// With a target, read up to three times and keep the most accurate fix.
+export async function locateForest(target = Infinity): Promise<ForestFix> {
+  let best = await readFix();
+  for (let i = 0; i < 2 && best.accuracy > target; i++) {
+    const next = await readFix().catch(() => null);
+    if (next && next.accuracy < best.accuracy) best = next;
+  }
+  return best;
 }
 
 export function distanceText(meters: number | null) {

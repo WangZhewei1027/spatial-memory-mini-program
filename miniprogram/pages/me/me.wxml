@@ -10,7 +10,7 @@
   <navigator url="/pages/forest/forest?tab=mine" class="grove-entry" hover-class="history-row-pressed">
     <view class="history-details">
       <view class="history-name">我的林子</view>
-      <view class="history-meta">查看新留言和共同照料的树</view>
+      <view class="history-meta {{forestNews ? 'forest-news' : ''}}">{{forestNews ? forestNews + ' 条新动态，有人回应了你' : '查看新留言和共同照料的树'}}</view>
     </view>
     <view class="list-arrow" aria-hidden="{{true}}"></view>
   </navigator>

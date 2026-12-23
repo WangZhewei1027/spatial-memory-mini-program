@@ -23,7 +23,7 @@ export type Leaf = {
 };
 export type ForestSnapshot = {
   planted_tree_id?: string;
-  me: Mark; trees: Tree[]; leaves: Leaf[]; notices: string[];
+  me: Mark; here: Mark[]; trees: Tree[]; leaves: Leaf[]; notices: string[];
   server_time: string;
 };
 
@@ -57,7 +57,7 @@ export function parseSnapshot(value: unknown): ForestSnapshot {
     leaf_count: t.leaf_count, growth: t.growth, flowering: t.flowering, wilted: t.wilted, unread: t.unread,
     watered: t.watered, watered_today: t.watered_today, owner_returned: t.owner_returned,
   }));
-  return { server_time: item.server_time, me: item.me, notices: item.notices, planted_tree_id: item.planted_tree_id,
+  return { server_time: item.server_time, me: item.me, here: Array.isArray(item.here) ? item.here.filter(validMark) : [], notices: item.notices, planted_tree_id: item.planted_tree_id,
     trees, leaves: item.leaves };
 }
 
@@ -68,6 +68,14 @@ export function shortDate(date: Date) {
 export function stamp(iso: string) {
   const date = new Date(iso);
   return shortDate(date) + " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+}
+
+/** Recent moments read as a conversation. Older ones keep their date. */
+export function ago(iso: string, now: number) {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60000);
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return minutes + " 分钟前";
+  return minutes < 1440 ? Math.floor(minutes / 60) + " 小时前" : stamp(iso);
 }
 
 // Recent leaves appear in the crown with the same color, size and shape as in AR.
@@ -123,7 +131,7 @@ export type Plot = ReturnType<typeof listSites>[number];
 
 export function plantingIssue(activity: ActivityPlacement, fix: ForestFix) {
   const tolerance = activity.config.maxAccuracyMeters ?? 15;
-  if (fix.accuracy > tolerance) return "定位误差超过 " + tolerance + " 米，请到开阔处重试。";
+  if (fix.accuracy > tolerance) return "定位误差约 " + Math.ceil(fix.accuracy) + " 米，需在 " + tolerance + " 米以内。请走到开阔处，并允许使用精确位置。";
   if (activity.points.filter(isSite).some(p => p.forest.zone !== "plant" &&
     activityDistance(fix, p)! <= p.forest.radiusMeters + fix.accuracy)) return "你可能位于观察区或禁种区，请在安全的公共区域重试。";
   if (activity.location && activity.radius_meters &&
@@ -142,7 +150,7 @@ export function forestMap(sites: Plot[], focusId: string, center: ActivityLocati
       iconPath: "/pages/forest/pin.svg",
       callout: { content: prefix + p.name.slice(0, 10) + (p.count ? " · " + p.count : ""),
         display: p.id === focus.id || sites.length <= 5 ? "ALWAYS" : "BYCLICK",
-        color: mark ? colors[mark.color] : "#ffffff", bgColor: p.color, fontSize: 12,
+        color: "#ffffff", bgColor: p.color, fontSize: 12,
         borderColor: mark?.present ? "#d8ff80" : "#ffffff", borderWidth: mark?.present ? 3 : 1,
         borderRadius: 8, padding: 6 } };
   });
@@ -152,13 +160,33 @@ export function forestMap(sites: Plot[], focusId: string, center: ActivityLocati
   };
 }
 
+/** Trees this visitor planted, tends, watered or wrote on. Only these count as news. */
+function involvement({ me, trees, leaves }: Pick<ForestSnapshot, "me" | "trees" | "leaves">) {
+  const shared = trees.filter(t => t.invited?.id === me.id || t.partner?.id === me.id || t.mine && (t.partner || t.invited));
+  const replied = new Set(leaves.filter(l => l.author.id === me.id).map(l => l.tree_id));
+  const joined = trees.filter(t => t.mine || t.watered || replied.has(t.id) || shared.includes(t));
+  return { shared, replied, unread: joined.reduce((sum, t) => sum + t.unread, 0),
+    invites: shared.filter(t => t.invited?.id === me.id).length };
+}
+
+export function forestNews(snapshot: ForestSnapshot) {
+  const { unread, invites } = involvement(snapshot);
+  return unread + invites;
+}
+
+// A blank box is hard to start with. These only fill the input and are never sent on their own.
+const openers = {
+  own: ["今天路过这里，心情不错", "第一次来，想记住此刻"],
+  other: ["你好，我也刚好路过", "我也喜欢这里", "祝你今天顺利"],
+};
+
 function treeView(t: Tree, locations: Map<string, Plot>, snapshot: ForestSnapshot) {
   const site = locations.get(t.point_id);
   const birthday = shortDate(new Date(t.created_at));
   const today = shortDate(new Date(snapshot.server_time));
   const anniversary = t.species === "memory" && birthday !== today && birthday.slice(5) === today.slice(5);
   return { ...t, readOnly: site?.zone !== "plant", point: t.location ? "AR 落点" : site?.name ?? "原地点", distance: site?.distance ?? "",
-    time: stamp(t.last_active_at), since: birthday, anniversary,
+    time: ago(t.last_active_at, Date.parse(snapshot.server_time)), since: birthday, anniversary,
     partnerMe: t.partner?.id === snapshot.me.id, invitedMe: t.invited?.id === snapshot.me.id,
     canPair: t.species === "memory" || t.species === "dialogue",
     growthPercent: Math.round(t.growth * 100) };
@@ -192,9 +220,7 @@ export function forestView(activity: ActivityPlacement, snapshot: ForestSnapshot
     .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)) : [];
   const byPerson = new Map<string, Mark>();
   const own = new Set(trees.filter(t => t.mine).map(t => t.id));
-  const shared = trees.filter(t => t.invited?.id === me.id || t.partner?.id === me.id || t.mine && (t.partner || t.invited));
-  const replied = new Set(leaves.filter(l => l.author.id === me.id).map(l => l.tree_id));
-  const involved = new Set([...own, ...replied, ...shared.map(t => t.id), ...trees.filter(t => t.watered).map(t => t.id)]);
+  const { shared, replied, unread, invites } = involvement({ me, trees, leaves });
   for (const leaf of [...leaves].reverse()) if (leaf.author.id !== me.id && own.has(leaf.tree_id)) byPerson.set(leaf.author.id, leaf.author);
   const person = byPerson.get(personId) ?? trees.find(t => t.author.id === personId)?.author ??
     leaves.find(l => l.author.id === personId)?.author ?? null;
@@ -207,12 +233,16 @@ export function forestView(activity: ActivityPlacement, snapshot: ForestSnapshot
     b.last_active_at.localeCompare(a.last_active_at));
   const now = Date.parse(snapshot.server_time);
   const isSealed = (l: Leaf) => !!l.sealed || (!!l.open_at && !(Date.parse(l.open_at) <= now));
+  const latest = new Map<string, Leaf>();
+  for (const l of leaves) if (l.content && !isSealed(l) && !(latest.get(l.tree_id)?.created_at! > l.created_at)) latest.set(l.tree_id, l);
   const zone = activity.location && activity.radius_meters ? [{ ...mapPosition(activity.location), radius: activity.radius_meters,
     color: "#355b9baa", fillColor: "#355b9b13", strokeWidth: 1 }] : [];
   const map = panel === "browse" && tab === "discover" ? forestMap(sites, pointId, activity.location) : null;
   if (map) map.circles.push(...zone);
   return {
-    me, notices, sites, map, activeSite, current, person,
+    me, notices, sites, map, activeSite, current, person, here: snapshot.here,
+    openers: current && !current.readOnly && !replied.has(current.id)
+      ? openers[current.mine ? "own" : "other"].filter(text => text.length <= (activity.config.maxLength ?? 280)) : [],
     // The canopy uses the newest visible replies independently of list pagination.
     preview: panel === "tree" && tree ? { tree, leaves: selected.slice(0, 100).map(l => {
       const sealed = isSealed(l);
@@ -224,13 +254,15 @@ export function forestView(activity: ActivityPlacement, snapshot: ForestSnapshot
     })),
     leaves: selected.slice(0, limit).map(l => {
       const sealed = isSealed(l);
-      return { ...l, date: stamp(l.created_at), opens: l.open_at ? stamp(l.open_at) : "", sealed,
+      return { ...l, own: l.author.id === me.id, date: ago(l.created_at, now), opens: l.open_at ? stamp(l.open_at) : "", sealed,
         content: sealed ? null : l.content, media_url: sealed ? null : l.media_url };
     }),
-    moreLeaves: selected.length > limit, people: [...byPerson.values()], unread: trees.reduce((sum,t) => sum + (involved.has(t.id) ? t.unread : 0), 0),
-    invites: shared.filter(t => t.invited?.id === me.id).length,
+    moreLeaves: selected.length > limit, people: [...byPerson.values()], unread, invites,
     treeCount: trees.length, total: browsable.length, more: browsable.length > limit,
-    items: browsable.slice(0, limit).map(view),
+    items: browsable.slice(0, limit).map(t => {
+      const last = latest.get(t.id);
+      return { ...view(t), latest: last ? { content: last.content!, author: last.author } : null };
+    }),
     partnerOptions: current?.mine && current.canPair && !current.partner && !current.invited
       ? [...new Map(selected.filter(l => !isSealed(l) && l.content && l.author.id !== me.id).map(l => [l.author.id, l.author])).values()] : [],
   };

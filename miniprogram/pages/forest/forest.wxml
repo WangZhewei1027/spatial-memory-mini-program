@@ -17,8 +17,8 @@
     <template is="staticTree" data="{{tree:item}}" />
     <view class="stretch">
       <view class="meta">{{item.point}} {{item.distance}}</view>
-      <view class="topic">{{item.title}}</view>
-      <view class="meta"><template is="mark" data="{{m:item.author,colors:colors,shapes:shapes}}" />　{{item.leaf_count}} 条留言</view>
+      <view class="topic quote">{{item.latest ? '“' + item.latest.content + '”' : item.title}}</view>
+      <view class="meta"><template is="mark" data="{{m:item.latest ? item.latest.author : item.author,colors:colors,shapes:shapes}}" />　{{item.leaf_count ? item.leaf_count + ' 条留言' : item.readOnly ? '还没有留言' : '还没有留言，去说第一句'}}</view>
       <view class="tags">
         <text wx:if="{{item.unread}}">{{item.unread}} 条新动态</text><text wx:if="{{item.invitedMe}}">邀请你共管</text>
         <text wx:if="{{item.anniversary}}">周年纪念</text><text wx:if="{{item.wilted}}" class="warm">正在枯萎</text>
@@ -49,7 +49,7 @@
     </view>
     <view wx:else class="ar-locus row">{{loading ? '正在查找附近的林路…' : '仅本次体验 · 扫码参加活动后可公开种植'}}</view>
   </view>
-  <scroll-view scroll-y class="ar-bottom {{simulated ? 'ar-trial' : ''}}" enhanced show-scrollbar="{{false}}">
+  <scroll-view scroll-y class="ar-bottom {{phase === 'error' ? 'ar-error' : simulated ? 'ar-trial' : ''}}" enhanced show-scrollbar="{{false}}">
     <view class="ar-tray">
       <view wx:if="{{!plantedId && !localTree && !retryPlant}}" class="ar-hint {{phase === 'error' ? 'camera-error' : ''}}" aria-live="polite">
         <view class="aim {{phase}}" aria-hidden="true"></view>
@@ -62,16 +62,28 @@
         <view class="meta">将核对刚才的落点，不会重复种植。</view>
         <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">重新确认</button>
       </block>
-      <block wx:elif="{{plantedId || localTree}}">
+      <block wx:elif="{{plantedId}}">
         <view class="line">
-          <view class="stretch">
-            <view class="topic ar-ellipsis">{{localTree ? '体验树已种下' : '记忆树已种下'}}</view>
-            <view class="meta">{{localTree ? '只在本次 AR 中可见，退出相机后消失。' : '已保存到我的林子，轻点树木可查看。'}}</view>
-          </view>
+          <view class="topic ar-ellipsis stretch">{{greeted ? '你的话已挂在树上' : '记忆树已种下'}}</view>
+          <button class="link" bindtap="showPlanted" disabled="{{busy}}">查看详情</button>
+        </view>
+        <view wx:if="{{greeted}}" class="meta greeted">路过的人能看到，也能回应你。新回应会出现在「我的林子」。</view>
+        <view wx:else class="row message-entry">
+          <input class="field stretch" data-field="text" value="{{text}}" maxlength="{{config.maxLength || 280}}"
+            placeholder="给路过的人留一句话…" confirm-type="send" cursor-spacing="24"
+            bindinput="edit" bindconfirm="submit" disabled="{{busy}}" />
+          <button class="primary" bindtap="submit" loading="{{busy}}" disabled="{{busy || !text}}">发送</button>
         </view>
         <view class="actions">
-          <button wx:if="{{plantedId}}" class="secondary" bindtap="showPlanted">查看与留言</button>
-          <button wx:elif="{{view}}" class="secondary" data-tab="discover" bindtap="changeTab">查看地图</button>
+          <button class="secondary" open-type="share">请朋友来看</button>
+          <button class="{{greeted ? 'primary' : 'secondary'}}" bindtap="nextTree" disabled="{{busy}}">再种一棵</button>
+        </view>
+      </block>
+      <block wx:elif="{{localTree}}">
+        <view class="topic">体验树已种下</view>
+        <view class="meta">只在本次 AR 中可见，退出相机后消失。</view>
+        <view class="actions">
+          <button wx:if="{{view}}" class="secondary" data-tab="discover" bindtap="changeTab">查看地图</button>
           <button class="primary" bindtap="nextTree" disabled="{{busy}}">再种一棵</button>
         </view>
       </block>
@@ -112,7 +124,7 @@
 <view wx:else class="forest panel-{{cursor.panel}}">
   <view class="bar">
     <button wx:if="{{cursor.panel !== 'browse'}}" class="link" bindtap="back" disabled="{{busy}}">‹ 返回</button>
-    <picker wx:elif="{{names.length}}" class="stretch" range="{{names}}" value="{{selected}}" bindchange="chooseActivity" disabled="{{busy || loading}}">
+    <picker wx:elif="{{names.length && view}}" class="stretch" range="{{names}}" value="{{selected}}" bindchange="chooseActivity" disabled="{{busy || loading}}">
       <view class="name">{{names[selected]}} {{names.length > 1 ? '⌄' : ''}}</view>
     </picker>
     <button wx:if="{{view && cursor.panel === 'browse'}}" class="profile" bindtap="profile" aria-label="修改我的印记">
@@ -123,13 +135,19 @@
     <view>{{problem}}</view>
     <view class="row">
       <button class="link" bindtap="refresh" disabled="{{busy || loading}}">刷新</button>
-      <button class="link" open-type="openSetting">权限设置</button>
+      <button wx:if="{{needsPermission}}" class="link" open-type="openSetting">权限设置</button>
     </view>
   </view>
   <view wx:if="{{partial}}" class="meta">部分团队未加载，请下拉刷新。</view>
   <block wx:if="{{!view}}">
     <view class="blank" wx:if="{{loading}}">正在寻找林路…</view>
     <view class="blank" wx:elif="{{loaded && !problem}}">还没有可参与的林路。<view>请扫码进入已开放林路的地图。</view></view>
+    <block wx:elif="{{names.length}}">
+      <view class="section">现在可以去的林路</view>
+      <view class="filters">
+        <button wx:for="{{names}}" wx:key="index" data-index="{{index}}" bindtap="chooseActivity">{{item}}</button>
+      </view>
+    </block>
   </block>
   <block wx:elif="{{cursor.panel === 'browse'}}">
     <view class="tabs">
@@ -163,7 +181,7 @@
     </block>
     <block wx:else>
       <view class="line heading">
-        <view><view class="title">我的林子</view><view class="meta">{{view.unread}} 条新动态　{{view.invites}} 个共管邀请</view></view>
+        <view><view class="title">我的林子</view><view class="meta">{{view.unread || view.invites ? view.unread + ' 条新动态　' + view.invites + ' 个共管邀请' : '有人回应你的树或留言时，会出现在这里'}}</view></view>
         <button class="small" data-action="presence" bindtap="quick" disabled="{{busy || view.me.present}}">{{view.me.present ? '在场中' : '点亮在场'}}</button>
       </view>
       <view wx:for="{{view.notices}}" wx:key="*this" class="notice">{{item}}</view>
@@ -200,7 +218,9 @@
           <button class="link" bindtap="person" data-id="{{view.current.author.id}}">
             <template is="mark" data="{{m:view.current.author,colors:colors,shapes:shapes}}" />
           </button>
-          <text class="meta">{{view.current.since}} 种下</text>
+          <text class="meta stretch">{{view.current.since}} 种下</text>
+          <button class="link" open-type="share">分享</button>
+          <button class="link" data-id="{{view.current.id}}" bindtap="manageEntry" disabled="{{busy}}" aria-label="这棵树的更多操作">更多</button>
         </view>
         <view class="line">
           <text>成长 {{view.current.growthPercent}}%</text>
@@ -212,17 +232,35 @@
           <button wx:if="{{!view.current.readOnly}}" class="small" data-action="water" bindtap="quick"
             disabled="{{busy || view.current.watered_today}}">{{view.current.watered_today ? '今天已浇水' : view.current.wilted ? '浇水救活' : '浇水'}}</button>
         </view>
+        <view wx:if="{{!view.current.readOnly}}" class="line" aria-live="polite">
+          <view class="meta stretch">
+            <block wx:if="{{view.here.length}}">此刻也在树下：<view wx:for="{{view.here}}" wx:key="id" class="peer"><template is="mark" data="{{m:item,colors:colors,shapes:shapes}}" /></view></block>
+            <block wx:else>{{view.me.present ? '暂时只有你，有人点亮就会出现在这里' : '到了树下？点亮后能看到同在这里的人'}}</block>
+          </view>
+          <button class="small" data-action="presence" bindtap="quick" disabled="{{busy || view.me.present}}">{{view.me.present ? '在场中' : '点亮在场'}}</button>
+        </view>
         <view wx:if="{{view.current.anniversary}}" class="warm">今天是这棵树的周年纪念日</view>
       </view>
     </view>
     <view class="section">留言 · {{view.current.leaf_count}}</view>
     <view wx:if="{{view.current.readOnly}}" class="notice">这里现在是观察区，只可阅读。</view>
-    <view wx:else class="row message-entry">
-      <input class="field stretch" data-field="text" value="{{text}}" maxlength="{{config.maxLength || 280}}"
-        placeholder="{{scope ? '写一句话，发送时验证位置' : '留下一句话…'}}" confirm-type="send" cursor-spacing="16"
-        bindinput="edit" bindconfirm="submit" disabled="{{busy}}" />
-      <button class="primary" bindtap="submit" disabled="{{busy || !text}}">发送</button>
-    </view>
+    <block wx:else>
+      <view id="message" class="row message-entry">
+        <input class="field stretch" data-field="text" value="{{text}}" maxlength="{{config.maxLength || 280}}"
+          placeholder="{{scope ? '写一句话，发送时验证位置' : view.current.mine ? '给路过的人留一句话…' : '和 ' + view.current.author.code + ' 打个招呼…'}}" confirm-type="send" cursor-spacing="16"
+          focus="{{typing}}" bindinput="edit" bindblur="stopTyping" bindconfirm="submit" disabled="{{busy}}" />
+        <button class="primary" bindtap="submit" disabled="{{busy || !text}}">发送</button>
+      </view>
+      <block wx:if="{{!text}}">
+        <view wx:if="{{view.openers.length}}" class="filters">
+          <button wx:for="{{view.openers}}" wx:key="*this" data-text="{{item}}" bindtap="suggest" disabled="{{busy}}">{{item}}</button>
+        </view>
+        <view class="line meta">
+          <view class="stretch">匿名留言，署名 <template is="mark" data="{{m:view.me,colors:colors,shapes:shapes}}" /></view>
+          <button class="link" bindtap="profile" disabled="{{busy}}">换个印记</button>
+        </view>
+      </block>
+    </block>
     <view wx:if="{{view.current.unread}}" class="line">
       <text class="meta">{{view.current.unread}} 条新动态</text>
       <button class="link" data-action="read" bindtap="quick">标记已读</button>
@@ -230,15 +268,18 @@
     <view wx:for="{{view.leaves}}" wx:key="id" class="leaf">
       <view class="line">
         <button class="link" data-id="{{item.author.id}}" bindtap="person"><template is="mark" data="{{m:item.author,colors:colors,shapes:shapes}}" /></button>
-        <text class="meta">{{item.date}}</text>
+        <text class="meta stretch">{{item.date}}</text>
+        <button class="link" data-id="{{item.id}}" bindtap="manageEntry" disabled="{{busy}}" aria-label="这条留言的更多操作">更多</button>
       </view>
       <view wx:if="{{item.sealed}}" class="warm">{{item.opens}} 后可见</view>
       <block wx:else>
         <view class="body"><text user-select>{{item.content}}</text></view>
         <image wx:if="{{item.media_url && item.media_type === 'image'}}" class="photo" src="{{item.media_url}}" mode="aspectFill" data-src="{{item.media_url}}" bindtap="preview" />
         <button wx:if="{{item.media_url && item.media_type === 'audio'}}" class="small" data-src="{{item.media_url}}" bindtap="audio">{{playing === item.media_url ? '停止语音' : '播放语音'}}</button>
+        <button wx:if="{{!item.own && !view.current.readOnly}}" class="link reply" data-code="{{item.author.code}}" bindtap="reply" disabled="{{busy}}">回复</button>
       </block>
     </view>
+    <view wx:if="{{!view.leaves.length}}" class="blank">还没有人留言，你可以是第一个。</view>
     <button wx:if="{{view.moreLeaves}}" class="link" bindtap="showMore">更早的留言</button>
     <block wx:if="{{!view.current.readOnly}}">
       <view wx:if="{{view.current.partner || view.current.invitedMe || (view.current.mine && view.current.invited) || view.partnerOptions.length}}" class="section">共同照料</view>

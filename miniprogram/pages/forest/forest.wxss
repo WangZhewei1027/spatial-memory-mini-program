@@ -6,12 +6,19 @@ page { background: #172b24; color: #f1f3e6; font-size: 28rpx; line-height: 1.55;
   background: transparent; box-sizing: border-box; overflow-wrap: anywhere;
 }
 .forest button::after { border: none; }
-.forest button[disabled] { opacity: .47; }
+/* WeChat paints every disabled button light grey with !important, which hides
+   the label on this dark page. Restate each look; a finished action reads as text. */
+.forest button[disabled] { opacity: .5; color: #f1f3e6 !important; background: transparent !important; }
+.forest .primary[disabled] { color: #1b3628 !important; background: #cdf1a6 !important; }
+.forest .secondary[disabled] { background: #314c40 !important; }
+.forest .link[disabled] { color: #c8f4a6 !important; }
+.forest .filters button[disabled] { background: #294237 !important; }
+.forest .small[disabled] { opacity: 1; color: #b1c9bc !important; padding-right: 0; }
 .forest .button-hover { opacity: .7; }
 .forest .primary { background: #cdf1a6; color: #1b3628; font-weight: 600; }
 .forest .secondary { background: #314c40; color: #f1f3e6; }
 .forest .small, .forest .profile { font-size: 26rpx; color: #cff1b7; background: #304e3f; border-radius: 60rpx; padding: 15rpx 24rpx; min-height: 70rpx; }
-.forest .link { padding: 14rpx 0; color: #c8f4a6; text-align: left; min-height: 72rpx; }
+.forest .link { overflow: visible; padding: 14rpx 0; color: #c8f4a6; text-align: left; min-height: 72rpx; }
 .forest .link, .forest .small, .forest .profile { flex-shrink: 0; }
 .bar, .row, .line, .actions, .tree-row, .tabs, .key, .tags, .filters { display: flex; align-items: center; gap: 18rpx; }
 .line, .bar, .key { justify-content: space-between; }
@@ -26,6 +33,7 @@ page { background: #172b24; color: #f1f3e6; font-size: 28rpx; line-height: 1.55;
 .title { font-size: 46rpx; line-height: 1.3; font-weight: 600; margin: 12rpx 0; letter-spacing: 2rpx; }
 .section { font-size: 32rpx; font-weight: 600; margin: 36rpx 0 14rpx; }
 .topic { font-size: 32rpx; color: #f6f8ed; font-weight: 600; margin: 4rpx 0; }
+.quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .meta { color: #b1c9bc; font-size: 25rpx; line-height: 1.58; }
 .foot { margin-top: 50rpx; }
 .blank { padding: 54rpx 0; text-align: center; color: #b1c9bc; }
@@ -48,10 +56,12 @@ page { background: #172b24; color: #f1f3e6; font-size: 28rpx; line-height: 1.55;
 .forest .filters .selected { color: #173621; background: #c1e9b4; }
 .imprint { font-size: 26rpx; font-weight: 500; }
 .here { text-shadow: 0 0 10rpx currentColor, 0 0 24rpx currentColor; }
+.peer { display: inline-block; margin-right: 16rpx; }
 .meter { background: #416350; height: 10rpx; border-radius: 20rpx; overflow: hidden; margin: 14rpx 0; }
 .meter view { height: 100%; background: #d5ee96; border-radius: 20rpx; transition: width .45s ease-out; }
 .hero { border-radius: 30rpx; overflow: hidden; background: #243e33; }
 .hero-info { padding: 24rpx 30rpx; }
+.hero-info .line + .line { margin-top: 14rpx; }
 .hero-top { margin: 0 auto; transform: scale(1.45); width: 120rpx; }
 .leaf { border-radius: 20rpx; background: #223c31; padding: 8rpx 22rpx 22rpx; margin: 18rpx 0; }
 .body { white-space: pre-wrap; font-size: 30rpx; line-height: 1.6; user-select: text; }
@@ -84,6 +94,10 @@ page { background: #172b24; color: #f1f3e6; font-size: 28rpx; line-height: 1.55;
 .wilt .canopy { color: #b59a6b; opacity: .7; }
 
 .message-entry { gap: 14rpx; margin: 16rpx 0 26rpx; }
+.ar-tray .message-entry { margin: 8rpx 0 0; }
+.ar-tray .message-entry .primary { width: auto; margin: 0; }
+.ar-tray .greeted { min-height: 88rpx; }
+.forest .leaf .reply { min-height: 60rpx; padding: 8rpx 0 0; font-size: 26rpx; }
 .message-entry .field { width: 0; margin: 0; height: 88rpx; min-height: 88rpx; padding: 0 24rpx; }
 .message-entry .primary { flex-shrink: 0; min-height: 88rpx; padding: 20rpx 36rpx; }
 
@@ -99,6 +113,7 @@ page { background: #172b24; color: #f1f3e6; font-size: 28rpx; line-height: 1.55;
 .ar-tag text, .ar-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar-locus { margin: 10rpx 0; font-size: 24rpx; padding: 0 24rpx; min-height: 60rpx; border-radius: 24rpx; }
 .ar-bottom { order: 3; flex: none; height: calc(344rpx + env(safe-area-inset-bottom)); max-height: 42vh; background: #122920; }
+.ar-bottom.ar-error { height: calc(400rpx + env(safe-area-inset-bottom)); }
 .ar-bottom.ar-trial { height: calc(246rpx + env(safe-area-inset-bottom)); }
 .ar-hint { display: flex; align-items: center; gap: 14rpx; min-height: 60rpx; font-size: 28rpx; font-weight: 500; }
 .aim { width: 14rpx; height: 14rpx; border-radius: 50%; background: #f6cf87; flex-shrink: 0; }

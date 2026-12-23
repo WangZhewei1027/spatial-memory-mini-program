@@ -1,8 +1,11 @@
 import { CONFIG, fetchActivities, forestMediaUrl, loadScanHistory, submitForestAction } from "../../utils/backend";
 import { activityDistance, forestParticipantId, activityRequestKey, parseActivityPlacements, withinActivityScope } from "../../utils/activity-state";
 import { distanceText, forestOffset, locateForest, type ForestFix } from "../../utils/forest-location";
+import { forestUrl } from "../../utils/entry-navigation";
+import { rememberForest } from "../../utils/forest-visits";
 import { colors, defaultSelection, forestPoints, forestView, parseSnapshot, plantingIssue, shapes, type ForestSnapshot, type Mark, type Selection } from "../../utils/forest-state";
 import { ensureMediaAudioOutput } from "../../lib/three-runtime/audio-output";
+import { visitorMessage } from "../../utils/report-error";
 import { usesSimulatedCamera } from "../../utils/camera-environment";
 import { instructions, planeState, sapling, watchHeading, type PlaneController, type PlaneStatus } from "./plane";
 import { loadNearby, watchNearby, type ForestActivity, type NearbyItem } from "./nearby";
@@ -15,10 +18,11 @@ const feedback: Record<string, string> = {
   plant: "记忆树已种下", water: "浇水成功", leaf: "留言已发送", presence: "印记已点亮",
   mark: "印记已保存", invite: "邀请已发出",
   accept: "开始共同照料", decline: "已谢绝邀请", leave: "已结束共同照料",
+  remove: "已移除", report: "已举报并隐藏",
 };
 
 function blankDraft() {
-  return { text: "", code: "",
+  return { text: "", typing: false, code: "",
     color: "jade" as Mark["color"], shape: "oval" as Mark["shape"] };
 }
 
@@ -52,13 +56,13 @@ async function discover(entry: Entry) {
 Page({
   data: {
     ...blankDraft(), ...planeState(), cameraActive: false, simulated: usesSimulatedCamera(),
-    loading: false, busy: false, problem: "", partial: false, loaded: false, playing: "",
+    loading: false, busy: false, problem: "", needsPermission: false, partial: false, loaded: false, playing: "",
     labels: { jade: "青绿", amber: "琥珀", rose: "蔷薇", sky: "天蓝", violet: "紫藤", oval: "圆叶", point: "尖叶", lobed: "裂叶" },
     colors, shapes, colorList: Object.keys(colors), shapeList: Object.keys(shapes),
     names: [] as string[], selected: 0, scope: false, config: {} as ForestActivity["config"],
     nearby: [] as NearbyItem[], nearbyOptions: null as NearbyItem[] | null, nearbyHint: "", gpsUnavailable: false,
     cursor: defaultSelection(), view: null as ReturnType<typeof forestView> | null,
-    accuracy: 0,
+    accuracy: 0, greeted: false,
   },
   _entry: {} as Entry,
   _activities: [] as ForestActivity[],
@@ -90,9 +94,12 @@ Page({
     this.syncCamera();
     this.refresh();
     if (this._timer) clearInterval(this._timer);
+    let ticks = 0;
     this._timer = setInterval(() => {
+      // Being present lasts two minutes, so look for other people more often.
+      if (++ticks % 4 && !this.data.view?.me.present) return;
       if (this.data.view && ["tree", "browse", "person"].includes(this.data.cursor.panel)) this.refresh();
-    }, 60000);
+    }, 15000);
   },
   onHide() {
     this._visible = false;
@@ -115,6 +122,15 @@ Page({
   },
   async onPullDownRefresh() {
     try { await this.refresh(); } finally { wx.stopPullDownRefresh(); }
+  },
+  onShareAppMessage(): { title: string; path: string } {
+    const activity = this._activity, tree = this.data.view?.current;
+    if (!activity) return { title: "用相机在身边种一棵记忆树", path: "/pages/forest/forest" };
+    return {
+      title: !tree ? `来「${activity.name}」走走，看看大家种下的树` :
+        tree.mine ? `我在「${activity.name}」种了一棵记忆树，来留句话吧` : `来看看「${activity.name}」里的这棵记忆树`,
+      path: forestUrl(activity.organizationId, activity, tree?.id),
+    };
   },
   async refresh() {
     if (!this._visible || this.data.busy || this.data.loading) return;
@@ -151,8 +167,8 @@ Page({
     this.setData({ ...blankDraft(), ...planeState(), cursor: defaultSelection(this.data.cursor.tab), view: null, accuracy: 0, problem: "" });
     this.syncCamera();
   },
-  async chooseActivity(e: WechatMiniprogram.PickerChange) {
-    const selected = Number(e.detail.value);
+  async chooseActivity(e: WechatMiniprogram.PickerChange | Tap) {
+    const selected = Number(e.currentTarget.dataset.index ?? (e as WechatMiniprogram.PickerChange).detail.value);
     if (this.data.busy || this.data.loading || !this._activities[selected]) return;
     this.clearScope();
     this._activity = this._activities[selected];
@@ -160,8 +176,8 @@ Page({
     await this.refresh();
   },
   showProblem(error: unknown) {
-    const problem = (error as Error)?.message || "请求失败，请稍后重试。";
-    this.setData({ problem });
+    const problem = visitorMessage(error, "请求失败，请稍后重试。");
+    this.setData({ problem, needsPermission: /权限/.test(problem) });
     wx.showToast({ title: problem, icon: "none", duration: 2600 });
   },
   render(patch: Partial<Selection> = {}) {
@@ -208,7 +224,10 @@ Page({
         this._fix = fix;
         this.showNearby();
         if (acquired && Date.now() - this._snapshotAt >= 30000) void this.refreshNearby();
-      }, () => this.refreshNearby());
+      }, async () => {
+        // The snapshot stays valid for 30 seconds. Renew it before then, not on every tick.
+        if (Date.now() - this._snapshotAt >= 20000) await this.refreshNearby();
+      });
     }
   },
   stopNearby() {
@@ -329,7 +348,7 @@ Page({
     if (this.data.busy || !(this.data.plantedId || this.data.localTree)) return;
     this.plane()?.nextTree(this.data.plantedId);
     this.setData({ ...blankDraft(), phase: "scanning", planeMessage: instructions.scanning, localTree: false,
-      plantedId: "", problem: "" });
+      plantedId: "", greeted: false, problem: "" });
     if (this.data.view) this.render({ ...defaultSelection(), panel: "plant" });
   },
   showPlanted() {
@@ -345,7 +364,7 @@ Page({
   },
   back() {
     const { panel, treeId } = this.data.cursor;
-    if (treeId && panel === "person") this.go({ panel: "tree", personId: "" });
+    if (treeId && (panel === "person" || panel === "profile")) this.go({ panel: "tree", personId: "" });
     else if (treeId && treeId === this._nearbyDetail) this.go({ ...defaultSelection(), panel: "plant" });
     else this.go({ panel: "browse", treeId: "", personId: "" });
   },
@@ -393,6 +412,33 @@ Page({
     const { field, value } = e.currentTarget.dataset;
     this.setData({ [field]: value });
   },
+  suggest(e: Tap) {
+    if (!this.data.busy) this.setData({ text: e.currentTarget.dataset.text, typing: true });
+  },
+  // People already on a tree see new messages as news, so a named reply reaches its author.
+  reply(e: Tap) {
+    if (this.data.busy) return;
+    this.setData({ text: "@" + e.currentTarget.dataset.code + " ", typing: true });
+    wx.pageScrollTo({ selector: "#message", offsetTop: -120, duration: 200 });
+  },
+  stopTyping() { if (this.data.typing) this.setData({ typing: false }); },
+  async manageEntry(e: Tap) {
+    const tree = this.data.view?.current, entry_id = String(e.currentTarget.dataset.id);
+    if (!tree || this.data.busy) return;
+    const leaf = this.data.view?.leaves.find(l => l.id === entry_id);
+    if (!leaf && entry_id !== tree.id) return;
+    const options = leaf?.own ? [["remove", "撤回这条留言", "撤回后会彻底删除，无法恢复。"]] : [
+      ...(tree.mine ? [["remove", leaf ? "从我的树上移除" : "移除这棵树",
+        leaf ? "其他人将不再看到这条留言。" : "树和树上的留言都会停止展示。"]] : []),
+      ...(leaf || !tree.mine ? [["report", leaf ? "举报这条留言" : "举报这棵树", "你将不再看到它，组织者会收到举报记录。"]] : []),
+    ];
+    const epoch = this._epoch;
+    const index = await new Promise<number>(resolve => wx.showActionSheet({ itemList: options.map(o => o[1]),
+      success: r => resolve(r.tapIndex), fail: () => resolve(-1) }));
+    const [action, title, detail] = options[index] ?? [];
+    if (!action || !await confirmAction(title, detail) || epoch !== this._epoch) return;
+    await this.act(action, { entry_id });
+  },
   async locate() {
     if (this.data.busy) return;
     const epoch = this._epoch;
@@ -435,12 +481,19 @@ Page({
           this.setData({ ...blankDraft(), ...planeState() });
           this.render({ ...defaultSelection("mine"), panel: planted ? "tree" : "browse", treeId: planted?.id || "" });
         } else {
-          this.setData({ plantedId: planted.id, retryPlant: false });
+          this.setData({ plantedId: planted.id, greeted: false, retryPlant: false });
           this.render({ treeId: planted.id, pointId: planted.point_id });
         }
+      } else if (action === "leaf" && this.data.cursor.panel === "plant") {
+        // Stay in the camera: the new message appears around the tree just planted.
+        this.setData({ greeted: true });
+        this.render();
       } else this.render({ panel: this.data.cursor.treeId ? "tree" : "browse" });
       if (action !== "leaf") wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+    } else if (body.entry_id && body.entry_id === this.data.cursor.treeId) {
+      this.render(defaultSelection(this.data.cursor.tab));
     } else this.render();
+    if (action !== "view" && action !== "read") rememberForest(this._activity);
     const cancelled = action === "leave" && previous?.trees.some(t => t.id === body.tree_id && t.invited);
     if (feedback[action]) wx.showToast({ title: cancelled ? "已撤销邀请" : feedback[action], icon: "success" });
   },
@@ -472,7 +525,7 @@ Page({
     if (!activity || this.data.busy || !this._visible) return;
     const retryingPlant = action === "plant" && this.data.retryPlant && this._intent?.body.action === "plant" &&
       this._intent.body.placement_id === activity.id;
-    if (!retryingPlant && this.data.view?.current?.readOnly && action !== "read") {
+    if (!retryingPlant && this.data.view?.current?.readOnly && !["read", "remove", "report"].includes(action)) {
       this.showProblem(new Error("观察区只可阅读。"));
       return;
     }
@@ -492,7 +545,7 @@ Page({
         const body: RequestBody = { placement_id: activity.id, participant_id: participant, action, ...input };
         if (action !== "presence") body.idempotency_key = activityRequestKey();
         if (location) {
-          const fix = await locateForest();
+          const fix = await locateForest(activity.config.maxAccuracyMeters ?? 15);
           if (epoch !== this._epoch) return;
           this._fix = fix;
           this.render();
@@ -517,7 +570,7 @@ Page({
     const prompts: Record<string, string> = {
       leave: this.data.view?.current?.invited ? "撤销这次邀请？" : "结束这棵树的共同照料？",
       invite: "邀请这个印记共同照料这棵树？",
-      presence: "提交当前位置验证到场，同一地点也点亮印记的人可以看到你的在场光晕，约两分钟后熄灭。其他人看不到你的坐标。",
+      presence: "同在这里并点亮的人能看到彼此的印记，约两分钟后熄灭。位置只用来确认你在树下，不会公开。",
     };
     if (prompts[action] && !await confirmAction("林路", prompts[action])) return;
     if (epoch !== this._epoch) return;
@@ -533,12 +586,12 @@ Page({
       if (![2,3].includes(Array.from(d.code.trim()).length)) return issue("短印需要 2 至 3 个字。");
       return this.act("mark", { color: d.color, shape: d.shape, code: d.code.trim() });
     }
-    if (panel === "tree" && treeId && d.view.current?.id === treeId) {
+    if ((panel === "tree" || (panel === "plant" && d.plantedId === treeId)) && treeId && d.view.current?.id === treeId) {
       // A keyboard confirmation can carry the last character before bindinput.
       const value = event?.detail?.value ?? d.text;
       if (value !== d.text) this.setData({ text: value });
       const content = value.replace(/[\r\n\u2028\u2029]+/g, " ").trim();
-      if (!content) return issue("请写一句话再发送。");
+      if (!content || /^@\S+$/.test(content)) return issue("请写一句话再发送。");
       const limit = d.config.maxLength ?? 280;
       if (content.length > limit) return issue("留言最多 " + limit + " 个字。");
       return this.act("leaf", { tree_id: treeId, content });

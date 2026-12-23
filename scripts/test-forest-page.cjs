@@ -27,12 +27,18 @@ function launch() {
     snapshot: structuredClone(sample), list: structuredClone([activity]), actions: [], fixes: [],
     hit: null, saved: 0, heading: null, stopped: 0, listener: null, watch: null,
     clock: Date.now(), nearby: null, gpsStarts: [], gpsStops: 0,
-    fix: { ...GPS, accuracy: 5 }, fail: false, orgs: [], timer: null,
+    fix: { ...GPS, accuracy: 5 }, fail: false, orgs: [], timer: null, storage: {},
   };
   const wx = {
-    getStorageSync(key) { return key === "activity:participant:v1" ? id(99) : ""; }, setStorageSync() {},
+    getStorageSync(key) { return key === "activity:participant:v1" ? id(99) : state.storage[key] ?? ""; },
+    setStorageSync(key, value) { state.storage[key] = value; },
     getRandomValues({ length, success }) { success({ randomValues: new Uint8Array(length).fill(7).buffer }); },
     showToast() {}, pageScrollTo() {}, stopPullDownRefresh() {},
+    showActionSheet({ itemList, success, fail }) {
+      state.menu = itemList;
+      const tapIndex = itemList.indexOf(state.choice);
+      if (tapIndex < 0) fail(); else success({ tapIndex });
+    },
     showModal({ success }) { success({ confirm: true }); },
     startCompass() {}, stopCompass() { state.stopped++; },
     onCompassChange(fn) { state.heading = fn; }, offCompassChange(fn) { assert.equal(fn, state.heading); state.heading = null; },
@@ -105,11 +111,13 @@ function launch() {
   };
   state.place = () => { phase("ready"); page.lockCenter(); };
   state.move = fix => { state.clock += 1100; state.fix = fix; state.listener(fix); };
+  // The camera checks every ten seconds and renews the trees once they are twenty seconds old.
+  state.later = () => { state.clock += 20000; return state.watch(); };
   state.scan = async () => { phase("scanning"); await tick(); };
   const start = async (entry = { placementId: activity.id, treeId: tree.id }) => {
     page.onLoad(entry); page.onShow(); await tick();
   };
-  return { state, page, start, location: load(path.join(root, "utils/forest-location")) };
+  return { state, page, start, visits: load(path.join(root, "utils/forest-visits")), location: load(path.join(root, "utils/forest-location")) };
 }
 
 test("树详情页的容器不会套用树形插图的固定宽高和阴影", () => {
@@ -422,7 +430,10 @@ test("停在原地可发现他人的新树，按距离排列，隐藏或活动�
   await state.scan();
   assert.equal(page.data.nearby.length, 0);
   state.snapshot.trees = [standalone(112, 31.20025), standalone(111)];
+  const reads = state.actions.length;
   await state.watch();
+  assert.equal(state.actions.length, reads, "刚获取过的快照不重复请求");
+  await state.later();
   assert.equal(page.data.nearby[0].treeId, id(111));
   assert.equal(page.data.nearby[1].treeId, id(112));
   page.holdNearby();
@@ -434,20 +445,20 @@ test("停在原地可发现他人的新树，按距离排列，隐藏或活动�
   assert.deepEqual(state.orgs.at(-1), [activity.workspace_id, id(10)]);
   assert.ok(state.actions.every(a => a.action === "view" && !("user_lat" in a) && !("user_lng" in a)));
   state.snapshot.trees.shift();
-  await state.watch();
+  await state.later();
   assert.equal(page.data.nearby.length, 1);
   Object.assign(state.list[0], { location: { ...GPS, latitude: 31.201 }, radius_meters: 20 });
-  await state.watch();
+  await state.later();
   assert.equal(page.data.nearby.length, 0);
   assert.match(page.data.nearbyHint, /活动范围/);
   state.list[0].location = GPS;
-  await state.watch();
+  await state.later();
   assert.equal(page.data.nearby.length, 1);
   state.fail = true;
-  await state.watch();
+  await state.later();
   assert.equal(state.nearby, null);
   state.fail = false;
-  await state.watch();
+  await state.later();
   page.selectNearby({ detail: { value: "0" } });
   assert.equal(page.data.view.current.title, "记忆 111");
 });
@@ -484,7 +495,7 @@ test("附近刷新保留预览，种植成功后按树 ID 去重，离开时丢�
   await state.scan();
   state.place();
   state.snapshot.trees.push(standalone(116));
-  await state.watch();
+  await state.later();
   assert.equal(page.data.phase, "placed");
   assert.equal(page.data.sapling.title, "记忆树");
   page.onNearbyTree({ detail: { treeId: tree.id, placementId: activity.id } });
@@ -500,7 +511,7 @@ test("附近刷新保留预览，种植成功后按树 ID 去重，离开时丢�
   assert.equal(state.savedId, own.id);
   let release;
   state.hold = new Promise(resolve => { release = resolve; });
-  const loading = state.watch();
+  const loading = state.later();
   await tick();
   page.onHide();
   release();
@@ -516,7 +527,7 @@ test("种植回执优先于迟到的附近树，停用活动后移除定位和�
   await state.scan();
   let release;
   state.hold = new Promise(resolve => { release = resolve; });
-  const old = state.watch();
+  const old = state.later();
   await tick();
   state.hold = null;
   state.place();
@@ -530,7 +541,7 @@ test("种植回执优先于迟到的附近树，停用活动后移除定位和�
   assert.equal(page.data.plantedId, mine.id);
   assert.equal(page.data.view.current.id, mine.id);
   state.list = [];
-  await state.watch();
+  await state.later();
   assert.equal(state.nearby, null);
   assert.equal(state.listener, null);
   assert.equal(state.watch, null);
@@ -884,4 +895,156 @@ test("受限范围留言和浇水重新取位置，网络失败后保留草稿�
   assert.deepEqual(state.actions.filter(a => a.action === "leaf"), [request, request]);
   assert.equal(state.fixes.length, 2);
   assert.equal(page.data.text, "");
+});
+
+test("种下后留在相机里就能留第一句话，发出后仍在相机中，再种一棵从头开始", async () => {
+  const { page, state, start } = launch();
+  await start({ placementId: activity.id });
+  await state.scan();
+  state.place();
+  const mine = { ...standalone(501), author: mark, mine: true };
+  state.snapshot.trees.push(mine);
+  state.snapshot.planted_tree_id = mine.id;
+  await page.submit();
+  assert.equal(page.data.greeted, false);
+  await page.submit();
+  assert.match(page.data.problem, /写一句话/);
+  page.edit(input("text", "你好，路过的人"));
+  state.snapshot.leaves.push({ ...leaf, id: id(502), tree_id: mine.id, author: mark, content: "你好，路过的人", media_url: null });
+  await page.submit();
+  const sent = state.actions.at(-1);
+  assert.deepEqual([sent.action, sent.tree_id, sent.content], ["leaf", mine.id, "你好，路过的人"]);
+  assert.equal(page.data.greeted, true);
+  assert.equal(page.data.cameraActive, true);
+  assert.equal(page.data.cursor.panel, "plant");
+  assert.ok(state.nearby.snapshot.leaves.some(l => l.id === id(502)), "相机里的树立即带上这句话");
+  page.nextTree();
+  assert.equal(page.data.greeted, false);
+  assert.equal(page.data.text, "");
+});
+
+test("列表直接显示最新一句话，未到期的信不会露出，没有留言的树也能分辨", async () => {
+  const { page, state, start } = launch();
+  const at = seconds => new Date(Date.parse(now) + seconds * 1000).toISOString();
+  state.snapshot.trees.push(standalone(511));
+  state.snapshot.leaves.push(
+    { ...leaf, id: id(512), author: mark, content: "刚刚的话", created_at: at(-5), media_url: null },
+    { ...leaf, id: id(513), content: null, created_at: at(-1), open_at: at(3600), media_url: null });
+  state.snapshot.leaves[0].created_at = at(-60);
+  await start({ tab: "discover" });
+  const rows = new Map(page.data.view.items.map(item => [item.id, item.latest]));
+  assert.equal(rows.get(tree.id).content, "刚刚的话");
+  assert.equal(rows.get(tree.id).author.code, mark.code);
+  assert.equal(rows.get(id(511)), null);
+});
+
+test("开场白与回复只填入输入框，由本人发送，只有称呼没有内容时不发送", async () => {
+  const { page, state, start } = launch();
+  await start();
+  assert.ok(page.data.view.openers.length);
+  page.suggest(tap({ text: page.data.view.openers[0] }));
+  assert.equal(page.data.text, page.data.view.openers[0]);
+  assert.equal(state.actions.length, 1);
+  page.reply(tap({ code: other.code }));
+  assert.equal(page.data.text, "@栀子 ");
+  assert.equal(page.data.typing, true);
+  await page.submit();
+  assert.equal(state.actions.length, 1);
+  page.edit(input("text", "@栀子 我也在"));
+  state.snapshot.leaves.push({ ...leaf, id: id(521), author: mark, content: "@栀子 我也在", media_url: null });
+  await page.submit();
+  assert.equal(state.actions.at(-1).content, "@栀子 我也在");
+  assert.equal(page.data.view.openers.length, 0, "说过话之后不再给出开场白");
+});
+
+test("只能撤回自己的话，移除自己树上的留言，举报别人，取消时不提交", async () => {
+  const { page, state, start } = launch();
+  const own = { ...leaf, id: id(531), author: mark, content: "写错了", media_url: null };
+  state.snapshot.leaves.push(own);
+  await start();
+  await page.manageEntry(tap({ id: own.id }));
+  assert.deepEqual([...state.menu], ["撤回这条留言"]);
+  assert.equal(state.actions.length, 1);
+  await page.manageEntry(tap({ id: leaf.id }));
+  assert.deepEqual([...state.menu], ["举报这条留言"]);
+  await page.manageEntry(tap({ id: id(999) }));
+  state.choice = "撤回这条留言";
+  state.snapshot.leaves.pop();
+  await page.manageEntry(tap({ id: own.id }));
+  assert.deepEqual([state.actions.at(-1).action, state.actions.at(-1).entry_id], ["remove", own.id]);
+  assert.equal(page.data.view.current.id, tree.id);
+  state.choice = "举报这棵树";
+  state.snapshot.trees = [];
+  await page.manageEntry(tap({ id: tree.id }));
+  assert.equal(state.actions.at(-1).action, "report");
+  assert.equal(page.data.cursor.panel, "browse");
+  assert.equal(page.data.problem, "", "主动移除后不提示树无法访问");
+
+  const mine = launch();
+  Object.assign(mine.state.snapshot.trees[0], { mine: true, author: mark });
+  await mine.start();
+  await mine.page.manageEntry(tap({ id: leaf.id }));
+  assert.deepEqual([...mine.state.menu], ["从我的树上移除", "举报这条留言"]);
+  await mine.page.manageEntry(tap({ id: tree.id }));
+  assert.deepEqual([...mine.state.menu], ["移除这棵树"]);
+});
+
+test("分享直达同一棵树，卡片不带别人的留言；在场名单忽略无效印记", async () => {
+  const { page, state, start } = launch();
+  assert.equal(page.onShareAppMessage().path, "/pages/forest/forest");
+  state.snapshot.here = [{ ...other, present: true }, { id: 1 }];
+  await start();
+  const card = page.onShareAppMessage();
+  for (const part of [activity.id, activity.workspace_id, id(10), "treeId=" + tree.id]) assert.ok(card.path.includes(part));
+  assert.ok(!card.title.includes(leaf.content));
+  assert.deepEqual(Array.from(page.data.view.here, m => m.code), [other.code]);
+  page.back();
+  assert.doesNotMatch(page.onShareAppMessage().path, /treeId/);
+});
+
+test("首次定位偏差大时多取几次并采用最准的一次", async () => {
+  const { page, state, start } = launch();
+  await start({ placementId: activity.id });
+  state.place();
+  const readings = [60, 28, 9];
+  state.beforeFix = () => { state.fix = { ...GPS, accuracy: readings.shift() ?? 80 }; };
+  state.fixes.length = 0;
+  await page.submit();
+  assert.equal(state.actions.at(-1).action, "plant");
+  assert.equal(state.actions.at(-1).accuracy, 9);
+  assert.equal(state.fixes.length, 3);
+});
+
+test("参与过的林路才统计新动态，暂停或断网的林路不影响其他结果", async () => {
+  const { page, state, start, visits } = launch();
+  assert.equal(await visits.countForestNews(), 0);
+  assert.equal(state.actions.length, 0, "没有参与过时不发请求");
+  await start();
+  assert.deepEqual(state.storage["forest:visits:v1"], undefined, "只浏览不记录");
+  await page.quick(tap({ action: "water" }));
+  assert.deepEqual([...state.storage["forest:visits:v1"]], [activity.id]);
+  Object.assign(state.snapshot.trees[0], { watered: true, unread: 3 });
+  state.snapshot.trees.push({ ...standalone(541), unread: 9 });
+  assert.equal(await visits.countForestNews(), 3);
+  state.fail = true;
+  assert.equal(await visits.countForestNews(), 0);
+});
+
+test("林路暂停时可直接选择另一条，断网只显示能看懂的说明", async () => {
+  const { page, state, start } = launch();
+  await start();
+  state.list = [{ ...state.list[0], id: id(9), activity_id: id(9), name: "另一条林路" }];
+  await page.refresh();
+  assert.match(page.data.problem, /已暂停/);
+  assert.equal(page.data.needsPermission, false);
+  assert.deepEqual(page.data.names.length, 1);
+  await page.chooseActivity(tap({ index: 0 }));
+  assert.equal(state.actions.at(-1).placement_id, id(9));
+  assert.ok(page.data.view);
+  assert.equal(page.data.problem, "");
+  page.showProblem(new TypeError("undefined is not an object"));
+  assert.equal(page.data.problem, "请求失败，请稍后重试。");
+  state.deny = true;
+  await page.locate();
+  assert.equal(page.data.needsPermission, true);
 });

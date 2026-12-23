@@ -8,6 +8,7 @@ import {
   setConfig,
 } from "../../utils/backend";
 import { scenePreviewUrl } from "../../utils/entry-navigation";
+import { countForestNews } from "../../utils/forest-visits";
 import { reportError } from "../../utils/report-error";
 
 interface HistoryItem {
@@ -28,11 +29,12 @@ function formatViewedAt(timestamp: number): string {
 
 Page({
   _refreshingNames: false,
-  data: { history: [] as HistoryItem[], showOfficeVps: wx.getAccountInfoSync().miniProgram.envVersion === "develop" },
+  data: { forestNews: 0, history: [] as HistoryItem[], showOfficeVps: wx.getAccountInfoSync().miniProgram.envVersion === "develop" },
 
   onShow() {
     this.refreshHistory();
     void this.refreshHistoryNames();
+    void countForestNews().then(forestNews => this.setData({ forestNews }));
   },
 
   refreshHistory() {

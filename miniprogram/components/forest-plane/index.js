@@ -1,6 +1,6 @@
 const { ARRuntime } = require("../../lib/three-runtime/ar-runtime");
 const { usesSimulatedCamera } = require("../../utils/camera-environment");
-const { reportError } = require("../../utils/report-error");
+const { reportError, visitorMessage } = require("../../utils/report-error");
 const { PlantingPlane } = require("./plane");
 
 function pixels({ width, height }) {
@@ -130,7 +130,7 @@ Component({
     },
     _fail(message) {
       this._release();
-      this._status("error", message || "无法启动 AR，请检查相机权限并重试。");
+      this._status("error", visitorMessage(message, "无法启动 AR，请检查相机权限并重试。"));
     },
     onContextLost(event) {
       if (!this._runtime) return;
