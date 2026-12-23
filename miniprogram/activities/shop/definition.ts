@@ -1,12 +1,12 @@
 import type { ActivityDefinition } from "../registry";
-import { positiveSettings } from "../../utils/activity-state";
+import type * as Shared from "../../../vendor/shared/ar-data/shop/kind";
 import { shopArPage } from "./ar-page";
+
+const { shopKind }: typeof Shared = require("../../lib/shared/ar-data").shopKind;
 
 /** Check-in at fixed points. It draws nothing in AR; the AR view only points the way. */
 export const shop: ActivityDefinition = {
-  type: "shop_checkin",
-  order: 30,
-  label: "打卡",
-  parseConfig: config => positiveSettings(config, ["checkinRadiusMeters", "maxLength"]),
+  // Type and the checks of the server's answer are shared with the other players.
+  ...shopKind,
   arPage: shopArPage,
 };

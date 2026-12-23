@@ -1,10 +1,9 @@
+// The rules are shared with the mobile web and iOS players: the Web repository's packages/ar-data/forest/api.ts.
+import type * as Shared from "../../../vendor/shared/ar-data/forest/api";
 import { miniappMediaUrl, postMiniapp } from "../../utils/backend";
 
-/** Keep the anonymous device ID and any attached media out of logs and query strings. */
-export function submitForestAction(input: Record<string, unknown>) {
-  return postMiniapp("/forest", input);
-}
+const shared: typeof Shared = require("../../lib/shared/ar-data").forestApi;
 
-export function forestMediaUrl(path: string): string {
-  return miniappMediaUrl("/forest/media/", path);
-}
+export const { submitForestAction, forestMediaUrl } = shared.createForestApi({
+  postMiniapp: (path, input) => postMiniapp(path, input), miniappMediaUrl: (prefix, path) => miniappMediaUrl(prefix, path),
+});

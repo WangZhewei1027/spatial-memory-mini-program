@@ -22,6 +22,8 @@
 | `miniprogram/pages/scene/` | 独立场景预览、VPS 地图定位、手动放置与播放控制 |
 | `miniprogram/lib/three-runtime/` | Three.js 与共享包的 bundle；VisionKit、文件、图片解码和原生视频等微信侧适配 |
 | `miniprogram/lib/scene-runtime/` | 场景播放器的微信侧接入：模型缓存与原生音视频（播放逻辑在共享包中） |
+| `miniprogram/lib/shared/` | 共享包的入口。`ar-data`（后端请求、活动状态，不含 Three）单独成一个 bundle，AR 以外的页面只加载它 |
+| `miniprogram/utils/platform.ts` | 共享包用到的微信能力：请求、存储、随机数、定位 |
 | `ignore/` | 已移出的实验页、旧参考工程、闲置资源与临时产物；不在小程序代码根目录内 |
 
 正式 AR 使用 MediaPipe 模型的无 SIMD Worker 识别、单个 VisionKit v2 SLAM 会话与 WebGL2 + Three.js；xr-frame 只用于桥接实验和参考示例。团队素材与独立活动分别读取；活动记录不作为普通素材写入。

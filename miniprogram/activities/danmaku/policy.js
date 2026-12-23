@@ -1,2 +1,3 @@
 // Messages have their own queue, capacity and spatial layout, apart from ordinary content.
-module.exports = { historyCapacity: 20, liveCapacity: 8, placeStaggerMs: 40, minDistance: 1.5, maxDistance: 5 };
+// The values are shared with the mobile web and iOS players (Web repository, packages/ar-data/danmaku/policy.ts).
+module.exports = require("../../lib/shared/ar-data").danmakuPolicy.danmakuPolicy;

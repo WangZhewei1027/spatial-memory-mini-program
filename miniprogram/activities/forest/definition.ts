@@ -1,9 +1,10 @@
 import type { ActivityCard, ActivityDefinition } from "../registry";
 import { forestArPage } from "./ar-page";
-import { parseForestConfig, parseForestPoint } from "./config";
+import type * as Shared from "../../../vendor/shared/ar-data/forest/kind";
 import { forestUrl } from "./navigation";
 import { countForestNews } from "./visits";
 
+const { forestKind }: typeof Shared = require("../../lib/shared/ar-data").forestKind;
 const ICON = "/assets/forest.svg";
 
 function profileCards(news: number): ActivityCard[] {
@@ -16,13 +17,8 @@ function profileCards(news: number): ActivityCard[] {
 
 /** Planting and tending trees in AR. It has its own page, endpoint and participant identity. */
 export const forest: ActivityDefinition = {
-  type: "forest",
-  order: 40,
-  label: "林路",
-  // Versions before this kind existed reject a list that contains it.
-  listQuery: "supports_forest=1",
-  parseConfig: parseForestConfig,
-  parsePoint: parseForestPoint,
+  // Type, list flag and the checks of the server's answer are shared with the other players.
+  ...forestKind,
   // Loaded on first use: the layer needs Three, which pages outside AR never load.
   registerLayers: context => require("./layer").registerForest(context),
   arPage: forestArPage,

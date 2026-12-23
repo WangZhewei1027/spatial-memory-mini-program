@@ -38,7 +38,7 @@ function launch(storage = new Map(), overrides = {}) {
   // Keep the test independent of the ignored, machine-specific backend address.
   modules.set(path.join(root, "utils/backend-environment.ts"), { exports: { resolveBackendBaseUrl: () => "http://localhost:3000" } });
   function load(file) {
-    if (!path.extname(file)) file += ".ts";
+    if (!path.extname(file)) file += fs.existsSync(file + ".ts") ? ".ts" : ".js";
     if (modules.has(file)) return modules.get(file).exports;
     const module = { exports: {} };
     modules.set(file, module);

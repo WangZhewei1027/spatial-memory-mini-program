@@ -1,8 +1,12 @@
 /**
  * One definition per kind of activity. Generic code looks a definition up by type
  * and never names a kind. The kinds this app ships are listed in `./index`.
+ * How a kind is asked for and how its answer is read is shared with the mobile web and
+ * iOS players (Web repository, packages/ar-data); a definition here adds this app's panels and pages.
  */
-import type { ActivityPlacement, ActivityPoint } from "../utils/activity-state";
+import type * as Shared from "../../vendor/shared/ar-data/activities/kinds";
+import type { ActivityKindRules } from "../../vendor/shared/ar-data/activities/kinds";
+import type { ActivityPlacement } from "../utils/activity-state";
 import type { createUiRegistry } from "../utils/ar-ui/registry";
 
 /** A link a kind shows on the entry page or on the "me" page. */
@@ -65,22 +69,8 @@ export interface ActivityArPage {
   usesKeyboard?(page: any): boolean;
 }
 
-export interface ActivityDefinition {
-  /** The server's name for this kind. */
-  type: string;
-  /** Position among the AR page's panels, lists and diagnostics. */
-  order: number;
-  /** Short name for diagnostics. */
-  label: string;
-  /**
-   * A flag sent with the list request. The server includes a kind that older
-   * app versions cannot parse only for clients that send its flag.
-   */
-  listQuery?: string;
-  /** Checks and returns this kind's settings; throws on a malformed response. */
-  parseConfig(config: Record<string, unknown>): Record<string, any>;
-  /** Checks one point and adds this kind's own fields to it. */
-  parsePoint?(raw: Record<string, unknown>, point: ActivityPoint): ActivityPoint;
+/** The rules every player shares, plus what this app shows for the kind. */
+export interface ActivityDefinition extends ActivityKindRules {
   registerLayers?(context: ActivityLayerContext): ActivityLayerModule | undefined;
   arPage?: ActivityArPage;
   /** Cards on the entry page for this kind's activities on the selected map. */
@@ -91,18 +81,10 @@ export interface ActivityDefinition {
   refreshProfileCards?(): Promise<ActivityCard[]>;
 }
 
-const definitions = new Map<string, ActivityDefinition>();
+const shared: typeof Shared = require("../lib/shared/ar-data").activityKinds;
+const definitions = shared.createKindTable<ActivityDefinition>();
 
-export function registerActivity(definition: ActivityDefinition): void {
-  if (!definition.type || definitions.has(definition.type)) throw new Error(`Duplicate activity kind: ${definition.type}`);
-  definitions.set(definition.type, definition);
-}
-
-export function activityDefinition(type: unknown): ActivityDefinition | undefined {
-  return typeof type === "string" ? definitions.get(type) : undefined;
-}
-
+export const registerActivity = (definition: ActivityDefinition): void => definitions.register(definition);
+export const activityDefinition = (type: unknown): ActivityDefinition | undefined => definitions.find(type);
 /** In display order. */
-export function activityDefinitions(): ActivityDefinition[] {
-  return [...definitions.values()].sort((a, b) => a.order - b.order);
-}
+export const activityDefinitions = (): ActivityDefinition[] => definitions.all();

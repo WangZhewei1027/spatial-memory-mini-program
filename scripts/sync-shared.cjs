@@ -9,10 +9,10 @@ const source = process.env.SHARED_SOURCE ? path.resolve(process.env.SHARED_SOURC
 
 function sync() {
   const manifest = shared.syncSnapshot(source);
-  const core = shared.buildSceneCore(), three = shared.buildThreeRuntime();
+  const core = shared.buildSceneCore(), data = shared.buildData(), three = shared.buildThreeRuntime();
   const state = manifest.source.uncommitted ? '（含未提交的改动，不能上传）' : '';
   console.log(`[shared] ${shared.PACKAGES.join(', ')} ← ${manifest.source.commit.slice(0, 8)}${state}`);
-  console.log(`[shared] scene-core.js ${core.bytes} 字节；three.js ${three.bytes} 字节（three@${three.version}，${three.modules} 个模块）`);
+  console.log(`[shared] scene-core.js ${core.bytes} 字节；ar-data.js ${data.bytes} 字节；three.js ${three.bytes} 字节（three@${three.version}，${three.modules} 个模块）`);
 }
 
 if (process.argv.includes('--check')) {

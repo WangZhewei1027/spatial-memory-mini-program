@@ -1,30 +1,11 @@
+// The rules are shared with the mobile web and iOS players: the Web repository's packages/ar-data/forest/visits.ts.
+import type * as Shared from "../../../vendor/shared/ar-data/forest/visits";
 import { submitForestAction } from "./api";
 import { forestParticipantId } from "./participant";
-import { forestNews, parseSnapshot } from "./state";
+import { storage } from "../../utils/platform";
 
-const KEY = "forest:visits:v1";
-const LIMIT = 5;
+const shared: typeof Shared = require("../../lib/shared/ar-data").forestVisits;
 
-function visits(): string[] {
-  const saved = wx.getStorageSync(KEY);
-  return Array.isArray(saved) ? saved.filter(id => typeof id === "string").slice(0, LIMIT) : [];
-}
-
-/** Keep the forests this phone took part in, most recent first. */
-export function rememberForest(activity: { id: string } | null) {
-  if (activity) wx.setStorageSync(KEY, [activity.id, ...visits().filter(id => id !== activity.id)].slice(0, LIMIT));
-}
-
-/** New replies and invitations across those forests. Paused or unreachable ones count as none. */
-export async function countForestNews(): Promise<number> {
-  const ids = visits();
-  if (!ids.length) return 0;
-  const participant_id = await forestParticipantId();
-  const counts = await Promise.all(ids.map(async placement_id => {
-    try {
-      const response = await submitForestAction({ action: "view", placement_id, participant_id });
-      return response.statusCode === 200 ? forestNews(parseSnapshot((response.data as { data?: unknown })?.data)) : 0;
-    } catch { return 0; }
-  }));
-  return counts.reduce((sum, n) => sum + n, 0);
-}
+export const { rememberForest, countForestNews } = shared.createForestVisits({
+  storage, submitForestAction: input => submitForestAction(input), forestParticipantId: () => forestParticipantId(),
+});

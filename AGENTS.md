@@ -32,6 +32,8 @@
 
 共享包（`vendor/shared/`）在相邻 Web 仓库的 `packages/` 修改并提交，再到本仓库运行 `npm run sync:shared`；不要直接改快照或生成的 bundle，上传检查会拒绝。
 
+后端请求、扫码参数、错误上报、活动列表和各活动的状态在共享包 `ar-data` 里。`utils/backend.ts`、`utils/report-error.ts`、`utils/activity-state.ts`、`activities/discovery.ts`、`activities/forest/{state,config,location,participant,visits,api}.ts` 只把它接到微信上并保持原有导出；改规则去 Web 仓库，改微信一侧的接法才改这些文件。
+
 [浏览器版](../8thwall-slam-test/README.md)直接编译本仓库的源码。新用到 `wx` 接口、内置组件属性、事件或页面设置时，到 `8thwall-slam-test` 运行 `npm test`，缺少的部分在那里补上。
 
 Node 替身、模拟相机、开发者工具画面和真机 AR 分别记录结果；类型转译或接口成功不能替代实际相机、视频和音画同步验收。操作开发者工具时读取当前安装的 `wechatide-skill` 与对应工具帮助。

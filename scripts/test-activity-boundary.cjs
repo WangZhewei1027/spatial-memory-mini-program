@@ -42,7 +42,8 @@ test("the three shipped kinds are named only in their own directories", () => {
 
 test("the activity list is requested in one place", () => {
   const callers = files(root).filter(file => /\bfetchActivities\(/.test(fs.readFileSync(file, "utf8"))).map(relative).sort();
-  assert.deepEqual(callers, ["activities/discovery.ts", "utils/backend.ts"], "pages and layers go through activities/discovery");
+  // The request itself is in the shared package (Web repository, packages/ar-data/backend.ts).
+  assert.deepEqual(callers, ["activities/discovery.ts"], "pages and layers go through activities/discovery");
 });
 
 test("every kind is registered once, in activities/index", () => {
@@ -51,5 +52,5 @@ test("every kind is registered once, in activities/index", () => {
   assert.deepEqual(kinds, ["danmaku", "forest", "shop"]);
   for (const kind of kinds) assert.match(index, new RegExp(`from "\\./${kind}/definition"`), `${kind} is registered`);
   const registrations = files(root).filter(file => /\bregisterActivity\(/.test(fs.readFileSync(file, "utf8"))).map(relative).sort();
-  assert.deepEqual(registrations, ["activities/index.ts", "activities/registry.ts"]);
+  assert.deepEqual(registrations, ["activities/index.ts"]);
 });

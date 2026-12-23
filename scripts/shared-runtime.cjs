@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const PACKAGES = ['scene-core', 'scene-lighting', 'scene-player', 'ar-runtime'];
+const PACKAGES = ['scene-core', 'scene-lighting', 'scene-player', 'ar-runtime', 'ar-data'];
 const snapshot = path.join(root, 'vendor/shared');
 const manifestPath = path.join(snapshot, 'manifest.json');
 const defaultSource = path.resolve(root, '../spatial-memory');
@@ -81,6 +81,23 @@ function bundleThreeRuntime() {
 function bundleSceneCore() {
   return { outputFiles: [{ contents: Buffer.from('module.exports = require("../../three-runtime/vendor/three").SceneCore;\n') }] };
 }
+const dataOut = path.join(root, 'miniprogram/lib/shared/vendor');
+/**
+ * Requests and state, without Three: the entry page and the other pages outside AR load
+ * this file alone. Code in the Three bundle that needs it requires this file, so there is one copy.
+ */
+function bundleData() {
+  return buildSync({
+    absWorkingDir: root, entryPoints: ['vendor/shared/ar-data/index.ts'], write: false, bundle: true, format: 'cjs',
+    platform: 'neutral', target: 'es2018', minify: true, legalComments: 'eof',
+  });
+}
+function buildData() {
+  const code = bundleData().outputFiles[0].contents;
+  fs.mkdirSync(dataOut, { recursive: true });
+  fs.writeFileSync(path.join(dataOut, 'ar-data.js'), code);
+  return { bytes: code.length };
+}
 function buildThreeRuntime() {
   const result = bundleThreeRuntime(), code = result.outputFiles[0].contents;
   fs.mkdirSync(threeOut, { recursive: true });
@@ -124,6 +141,7 @@ function sharedRuntimeProblems({ read = fs.readFileSync } = {}) {
   const same = (file, contents) => fs.existsSync(file) && Buffer.compare(read(file), Buffer.from(contents)) === 0;
   if (!same(path.join(threeOut, 'three.js'), bundleThreeRuntime().outputFiles[0].contents)) problems.push('lib/three-runtime/vendor/three.js 不是由当前共享包快照打包的；运行 npm run sync:shared 或 npm run build:three-runtime');
   if (!same(path.join(coreOut, 'scene-core.js'), bundleSceneCore().outputFiles[0].contents)) problems.push('lib/scene-runtime/vendor/scene-core.js 不是由当前共享包快照打包的；运行 npm run sync:shared 或 npm run build:scene-core');
+  if (!same(path.join(dataOut, 'ar-data.js'), bundleData().outputFiles[0].contents)) problems.push('lib/shared/vendor/ar-data.js 不是由当前共享包快照打包的；运行 npm run sync:shared');
   return problems;
 }
 
@@ -136,4 +154,4 @@ function sourceDifferences(source = defaultSource) {
   });
 }
 
-module.exports = { PACKAGES, root, snapshot, defaultSource, syncSnapshot, buildThreeRuntime, buildSceneCore, sharedRuntimeProblems, sourceDifferences };
+module.exports = { PACKAGES, root, snapshot, defaultSource, syncSnapshot, buildThreeRuntime, buildSceneCore, buildData, sharedRuntimeProblems, sourceDifferences };
