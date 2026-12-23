@@ -412,6 +412,15 @@ test('same-area GPS checks preserve confirmation; a slow fallback fix does not p
   pendingFix.success({ latitude: 31, longitude: 121, accuracy: 10 }); await check;
   assert.equal(f.counts().candidateCalls, 1); f.host.pauseRetrieval();
 });
+test('a fix too vague to search with explains what to do and never reaches the server', async () => {
+  for (const [accuracy, message] of [[180, /180 米.*开阔处/], [3000, /精确位置/]]) {
+    const f = fixture({ locate: ({ success }) => success({ latitude: 31, longitude: 121, accuracy }) });
+    await f.host.recognizeAnchor(); await settle();
+    assert.equal(f.counts().candidateCalls, 0);
+    assert.match(JSON.stringify(f.statuses), message);
+    f.host.pauseRetrieval();
+  }
+});
 // Heading in degrees clockwise from -Z (the Three camera's forward), pitch upwards.
 const heading = (deg, pitch = 0) => { const r = deg * Math.PI / 180, p = pitch * Math.PI / 180;
   return { x: Math.sin(r) * Math.cos(p), y: Math.sin(p), z: -Math.cos(r) * Math.cos(p) }; };

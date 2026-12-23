@@ -1,6 +1,6 @@
 const { THREE, probeWebGL2, createCanvasFacade, disposeRenderer } = require("./runtime");
 const { VKSessionController } = require("./vk-session");
-const { SimulatedCameraSession } = require("./simulated-camera");
+const { SimulatedCameraSession, withSimulatedBackdrop } = require("./simulated-camera");
 const { RenderLayers } = require("./render-layers");
 const {
   createCameraBackground,
@@ -41,7 +41,8 @@ class ARRuntime {
       };
       // Modules share the native camera, renderer and frame clock, not a content tree.
       this.camera = new THREE.PerspectiveCamera(60, 1, 0.01, 300);
-      this.layers = new RenderLayers({ renderer: this.renderer, camera: this.camera,
+      if (simulatedCamera) this.backdrop = withSimulatedBackdrop(THREE.renderSceneContent);
+      this.layers = new RenderLayers({ renderer: this.renderer, camera: this.camera, drawContent: this.backdrop?.draw,
         onChange: onLayersChange, onError: onLayerError,
         getRenderError: () => { const message = this.shaderError; this.shaderError = null; return message ? new Error(message) : null; },
       });
@@ -74,6 +75,7 @@ class ARRuntime {
     } catch (error) {
       this.layers?.dispose();
       this.background?.dispose();
+      this.backdrop?.dispose();
       disposeRenderer(this.renderer);
       throw error;
     }
@@ -219,6 +221,7 @@ class ARRuntime {
     this.stop();
     this.layers.dispose();
     this.background?.dispose();
+    this.backdrop?.dispose();
     disposeRenderer(this.renderer);
   }
 }

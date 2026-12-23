@@ -1,4 +1,5 @@
 import { CONFIG, isSceneConfig } from "../../utils/backend";
+import { renderSize } from "../../utils/render-size";
 Page({
   _stateBeforeTracking: "loading",
   data: { sceneId: "", organizationId: "", width: 0, height: 0, renderWidth: 0, renderHeight: 0, state: "loading", playback: "paused", message: "正在启动 AR 相机…", invalid: false },
@@ -6,17 +7,15 @@ Page({
     const entry = options.sceneId || options.organizationId ? options : CONFIG;
     if (!isSceneConfig(entry)) {
       this.setData({ invalid: true, state: "error", message: "场景二维码无效，请重新扫码" });
-      wx.showToast({ title: this.data.message, icon: "none" }); return;
+      return;
     }
     const { windowWidth, windowHeight, pixelRatio } = wx.getSystemInfoSync();
     const height = Math.max(1, windowHeight);
     this.setData({ sceneId: entry.sceneId, organizationId: entry.organizationId, width: windowWidth, height,
-      renderWidth: Math.round(windowWidth * pixelRatio * 0.5), renderHeight: Math.round(height * pixelRatio * 0.5) });
+      ...renderSize(windowWidth, height, pixelRatio) });
   },
   onSceneStatus(event: WechatMiniprogram.CustomEvent<{ state: string; message: string }>) {
     this.setData(event.detail);
-    if (event.detail.state === "error" || event.detail.state === "empty")
-      wx.showToast({ title: event.detail.message, icon: "none", duration: 3000 });
   },
   onRenderStatus(event: WechatMiniprogram.CustomEvent<{ state: string; message: string }>) {
     const { state, message } = event.detail;
@@ -34,7 +33,6 @@ Page({
     this.setData(event.detail.state === "error"
       ? { state: "error", message: event.detail.message || "AR 启动失败，请重试" }
       : { state: "loading", message: message || "正在启动空间追踪，请缓慢左右移动手机…" });
-    if (event.detail.state === "error") wx.showToast({ title: this.data.message, icon: "none", duration: 3000 });
   },
   onScenePlayback(event: WechatMiniprogram.CustomEvent<{ state: string }>) {
     this.setData({ playback: event.detail.state });

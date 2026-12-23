@@ -1,7 +1,7 @@
 module.exports = {
   "package": "three",
   "version": "0.183.2",
-  "bytes": 644464,
+  "bytes": 706695,
   "source": "https://www.npmjs.com/package/three/v/0.183.2",
   "renderer": "WebGLRenderer",
   "webgl": 2,

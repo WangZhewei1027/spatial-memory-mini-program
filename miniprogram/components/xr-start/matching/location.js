@@ -1,6 +1,7 @@
 const config = require('./config');
 
 const LOCATE_TIMEOUT_MS = 12000;
+const MAX_ACCURACY_METERS = 100;
 
 function locate() {
   return new Promise((resolve, reject) => {
@@ -21,7 +22,7 @@ module.exports = {
     const gps = this.currentGPS;
     if (!gps || !Number.isFinite(gps.sampledAt)) return null;
     if (Date.now() - gps.sampledAt > config.gpsWatchMaxAgeMs) return null;
-    if (!Number.isFinite(gps.accuracy) || gps.accuracy < 0 || gps.accuracy > 100) return null;
+    if (!Number.isFinite(gps.accuracy) || gps.accuracy < 0 || gps.accuracy > MAX_ACCURACY_METERS) return null;
     return { ...gps, source: 'watch' };
   },
   _locateForRecognition(epoch) {
@@ -35,6 +36,10 @@ module.exports = {
       return this._recognitionGPSRequest.promise.then((gps) => ({ ...gps, source: 'shared' }));
     const request = { epoch };
     request.promise = locate().then((gps) => {
+      // The nearby search rejects anything wider. "Approximate location" reports kilometres.
+      if (!(gps.accuracy <= MAX_ACCURACY_METERS)) throw new Error(gps.accuracy > 1000
+        ? '微信只获得了大致位置，请在系统设置中为微信开启“精确位置”'
+        : `定位误差约 ${Math.round(gps.accuracy) || '未知'} 米，请走到开阔处再试`);
       gps = { ...gps, source: 'fresh' };
       if (this._modeEpoch === epoch && !this._disposed && !this._retrievalPaused) this._recognitionGPS = gps;
       return gps;

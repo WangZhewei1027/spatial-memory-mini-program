@@ -58,7 +58,8 @@ async function main() {
     const module = { exports: {} };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../miniprogram/components/xr-start/scene-preview.js"), "utf8"), {
       module,
-      require(name) { assert.equal(name, "../../utils/backend"); return backend; },
+      require: (name) => ({ "../../utils/backend": backend,
+        "../../utils/report-error": { visitorMessage: (error, fallback) => error.message || fallback } })[name],
     });
     const events = [];
     const host = {
@@ -154,7 +155,9 @@ async function main() {
   }
 
   const { backend, calls } = loadBackend("develop", true);
-  await assert.rejects(backend.submitActivityRecord({ placement_id: "placement" }), /unavailable/);
+  // Visitors read Chinese; the platform's text stays available for diagnosis.
+  await assert.rejects(backend.submitActivityRecord({ placement_id: "placement" }), error =>
+    /^网络连接失败/.test(error.message) && /unavailable/.test(error.errMsg));
   assert.equal(calls.length, 2, "failed local writes must not retry against production");
   assert.equal(calls[0].url, `${testLanUrl}/api/miniapp/activity-records`);
   // The only follow-up is a best-effort error report to the same local backend.
@@ -171,8 +174,9 @@ async function main() {
       () => backend.fetchScenes(["scene"], "org"),
       () => backend.fetchScenePreview("scene", "org"),
     ]) {
-      await assert.rejects(request(), (error) => error.message === errMsg,
-        "native wx.request errors must have the message consumed by scene UI");
+      await assert.rejects(request(), (error) => error.errMsg === errMsg && error.message ===
+        (errMsg.includes("timeout") ? "网络较慢，没有收到回应，请再试一次。" : "网络连接失败，请检查网络后再试一次。"),
+        "native wx.request errors keep their cause while the page gets a readable message");
     }
     assert.equal(diagnostics.length, 3, "name request failures remain diagnosable even when the caller catches them");
     assert.ok(diagnostics.every(([, detail]) => detail.message === errMsg && !detail.endpoint.includes("?")));

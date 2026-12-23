@@ -37,6 +37,8 @@
 
 相机由运行环境自动选择。只有开发版（`develop`）且设备平台是 `devtools` 时才使用模拟背景和固定视角；图像识别需要真机相机帧。手机扫码预览、真机调试、体验版和正式版都使用 VisionKit。无需修改编译、预览或上传脚本，也无需在换设备前切换开关。
 
+模拟背景是画布后面的页面元素，画布保持透明。开发者工具会把 WebGL 画布叠在页面按钮之上，所以不能把背景画成不透明，否则按钮会被盖住。玻璃材质需要的背景只画进离屏采样图，见 `lib/three-runtime/simulated-camera.js`。真机的相机画面直接在画布里，不走这条路径。
+
 ### 真机开发地址自动更新
 
 `project.config.json` 已配置 `beforeCompile`、`beforePreview` 执行 `sh scripts/sync-dev-backend.sh`；`beforeUpload` 执行 `sh scripts/before-upload.sh`，先刷新地址，再检查主项目的上传内容（见[上传体验版／正式版](#上传体验版正式版)）。`scripts/node.sh` 从 PATH、用户目录的 `~/.local/bin/node`、常见 Homebrew 安装位置或 nvm 默认版本查找 Node.js，解决从桌面启动开发者工具时缺少终端 PATH 的问题，再运行 `scripts/sync-dev-backend.cjs`。当前开发者工具另有自身保存的“启用自定义处理命令”开关，单改文件里的 `setting.scriptsEnable` 不足以启用，新电脑需要在界面勾选一次。

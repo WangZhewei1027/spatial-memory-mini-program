@@ -1,4 +1,5 @@
 const { fetchScenePreview } = require("../../utils/backend");
+const { visitorMessage } = require("../../utils/report-error");
 const MAX_FRAME_GAP_MS = 250;
 
 module.exports = {
@@ -45,7 +46,7 @@ module.exports = {
     } catch (error) {
       player?.dispose();
       if (request === this._scenePreviewRequest && this._isAssetPlacementCurrent(asset))
-        this._scenePreviewStatus("error", error.message || "场景加载失败");
+        this._scenePreviewStatus("error", visitorMessage(error, "场景加载失败，请检查网络后重试"));
     }
   },
   // Unbound scenes wait for a tap. Map-bound scenes wait for an absolute fix.
@@ -71,7 +72,7 @@ module.exports = {
       if (!this._scenePreviewPlaced) throw new Error("场景放置失败，请重试");
       this._scenePreviewStatus("ready", "");
       return true;
-    } catch (error) { player.dispose(); this._scenePreviewStatus("error", error.message); return false; }
+    } catch (error) { player.dispose(); this._scenePreviewStatus("error", visitorMessage(error, "场景放置失败，请重试")); return false; }
   },
   toggleScenePreviewPlayback() {
     if (this._retrievalPaused || this._disposed) return;

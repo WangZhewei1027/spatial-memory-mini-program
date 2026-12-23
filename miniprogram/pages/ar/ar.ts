@@ -1,4 +1,5 @@
 import { CONFIG } from "../../utils/backend";
+import { renderSize } from "../../utils/render-size";
 import { activityData, activityMethods } from "./modules/activities";
 import { recognitionData, recognitionMethods } from "./modules/recognition";
 import { runtimeData, runtimeMethods } from "./modules/runtime";
@@ -39,15 +40,7 @@ Page({
       windowHeight: height,
       pixelRatio: dpi,
     } = wx.getSystemInfoSync();
-    // 渲染分辨率降采样：GPU 像素量随系数平方下降（0.5 → 75% 省），
-    // AR 相机背景本身有噪点，观感几乎无损；卡顿/发热时可再降，画质不满时上调。
-    const RENDER_SCALE = 0.5;
-    this.setData({
-      width,
-      height,
-      renderWidth: Math.round(width * dpi * RENDER_SCALE),
-      renderHeight: Math.round(height * dpi * RENDER_SCALE),
-    });
+    this.setData({ width, height, ...renderSize(width, height, dpi) });
     this.syncUI();
     this.startSensors();
   },

@@ -225,12 +225,12 @@ function requestApi<T>(
       data,
       success: (res) => resolve(res as ApiResponse<T>),
       fail: (error: { errMsg?: string; message?: string }) => {
-        // wx.request rejects with errMsg, while scene UI consumes Error.message.
-        const message = error.errMsg || error.message || "网络请求失败，请稍后重试";
+        const message = error.errMsg || error.message || "unknown";
         const endpoint = `${API_BASE_URL}${path.split("?")[0]}`;
         console.error("[backend] request failed", { method, endpoint, message });
         reportError("backend.request", message, { method: method, endpoint });
-        reject(Object.assign(new Error(message), error));
+        // Pages show Error.message to visitors. errMsg keeps the platform's own text.
+        reject(Object.assign(new Error(/time ?out/i.test(message) ? "网络较慢，没有收到回应，请再试一次。" : "网络连接失败，请检查网络后再试一次。"), { errMsg: message }));
       },
     });
   });

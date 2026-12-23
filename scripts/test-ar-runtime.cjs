@@ -353,6 +353,19 @@ async function main() {
     session.stop();
     assert.deepEqual(errors, []);
     console.log("PASS simulator camera routing by environment and platform; hide/re-entry cancels stale frames");
+    const { withSimulatedBackdrop } = lib("simulated-camera"), { THREE } = lib("runtime");
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+    let target = null, seen = null;
+    const backdrop = withSimulatedBackdrop((_renderer, current) => {
+      seen = current.getObjectByName("simulated-backdrop");
+      for (target of [null, {}]) { seen.onBeforeRender(null, current, camera); assert.equal(seen.material.colorWrite, target !== null); }
+      throw new Error("draw failed");
+    });
+    assert.throws(() => backdrop.draw({ getRenderTarget: () => target }, scene, camera), /draw failed/);
+    assert.ok(seen.isMesh);
+    assert.equal(scene.children.length, 0, "the stand-in never stays in a content scene");
+    backdrop.dispose();
+    console.log("PASS simulator backdrop reaches only the off-screen copy that glass samples");
   }
   const { RenderLayers } = lib("render-layers");
   const attachLayers = (runtime) => runtime.layers = new RenderLayers({ renderer: runtime.renderer,

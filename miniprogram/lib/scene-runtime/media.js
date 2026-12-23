@@ -9,35 +9,7 @@ const DEFAULT_MEDIA = { trimStartSeconds: 0, trimEndSeconds: null, playbackRate:
 
 function textTexture(text) {
   if (typeof wx.createOffscreenCanvas !== "function") throw new Error("此微信版本不支持空间文字，请升级微信后重试");
-  const canvas = wx.createOffscreenCanvas({ type: "2d", width: 1, height: 1 });
-  const context = canvas.getContext("2d");
-  const fontPixels = 96, padding = 24;
-  const rawWidth = Math.max(fontPixels, text.width / text.fontSize * fontPixels);
-  const font = `500 ${fontPixels}px system-ui, sans-serif`;
-  context.font = font;
-  const lines = [];
-  for (const paragraph of text.content.split("\n")) {
-    let line = "";
-    for (const char of paragraph) {
-      if (line && context.measureText(line + char).width > rawWidth - padding * 2) { lines.push(line); line = char; }
-      else line += char;
-    }
-    lines.push(line);
-  }
-  const lineHeight = fontPixels * 1.35, rawHeight = lines.length * lineHeight + padding * 2;
-  const density = Math.min(1, 4096 / rawWidth, 4096 / rawHeight);
-  canvas.width = Math.max(1, Math.ceil(rawWidth * density)); canvas.height = Math.max(1, Math.ceil(rawHeight * density));
-  context.scale(density, density); context.font = font; context.textBaseline = "middle"; context.textAlign = text.align;
-  if (text.backgroundColor) { context.fillStyle = text.backgroundColor; context.fillRect(0, 0, rawWidth, rawHeight); }
-  context.fillStyle = text.color;
-  const x = text.align === "left" ? padding : text.align === "right" ? rawWidth - padding : rawWidth / 2;
-  lines.forEach((line, index) => context.fillText(line, x, padding + lineHeight * (index + .5)));
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  const texture = new THREE.DataTexture(new Uint8Array(pixels.data), canvas.width, canvas.height, THREE.RGBAFormat);
-  texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = true;
-  texture.minFilter = texture.magFilter = THREE.LinearFilter; texture.needsUpdate = true;
-  canvas.width = canvas.height = 1;
-  return { texture, height: rawHeight / rawWidth * text.width };
+  return THREE.createTextTexture(wx.createOffscreenCanvas({ type: "2d", width: 1, height: 1 }), text);
 }
 
 async function createSceneSurface(instance, resource, options = {}) {

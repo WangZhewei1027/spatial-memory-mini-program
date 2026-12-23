@@ -54,6 +54,6 @@
   },
   "dependencies": {
     "@spatial-memory/scene-core": "file:vendor/spatial-memory-scene-core-2.7.0.tgz",
-    "@spatial-memory/scene-lighting": "file:vendor/spatial-memory-scene-lighting-1.0.0.tgz"
+    "@spatial-memory/scene-lighting": "file:vendor/spatial-memory-scene-lighting-1.1.0.tgz"
   }
 }

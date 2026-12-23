@@ -1,5 +1,6 @@
 const { CONFIG, fetchWorkspaces } = require("../../utils/backend");
 const { parseMapConfig } = require("../../utils/map-config");
+const { visitorMessage } = require("../../utils/report-error");
 
 module.exports = {
   loadMapConfig() {
@@ -29,7 +30,7 @@ module.exports = {
       this.startAR();
     }).catch((error) => {
       if (!current()) return;
-      this.setData({ renderError: error.message || "地图设置加载失败，请重试", renderStatus: "", canRetry: !!workspaceId && !!organizationId });
+      this.setData({ renderError: visitorMessage(error, "地图设置加载失败，请重试"), renderStatus: "", canRetry: !!workspaceId && !!organizationId });
     }).finally(() => {
       if (this._mapConfigRequest === request) this._mapConfigRequest = null;
     });

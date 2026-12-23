@@ -28,13 +28,21 @@ let realtime: WechatMiniprogram.RealtimeLogManager | null | undefined;
 export function errorMessage(error: unknown): string {
   if (typeof error === "string") return error;
   const value = error as { message?: unknown; errMsg?: unknown } | null | undefined;
-  if (value && typeof value.message === "string" && value.message) return value.message;
+  // The platform's own text comes first: one failure caught in several places
+  // must keep one message, and visitors may have been shown a friendlier one.
   if (value && typeof value.errMsg === "string" && value.errMsg) return value.errMsg;
+  if (value && typeof value.message === "string" && value.message) return value.message;
   try {
     return JSON.stringify(error) ?? String(error);
   } catch (_) {
     return String(error);
   }
+}
+
+/** Text for the page: our own messages are Chinese, anything else is a platform or code error. */
+export function visitorMessage(error: unknown, fallback: string): string {
+  const message = typeof error === "string" ? error : (error as { message?: unknown } | null | undefined)?.message;
+  return typeof message === "string" && /[\u4e00-\u9fff]/.test(message) ? message : fallback;
 }
 
 function truncate(text: string, max: number): string {
