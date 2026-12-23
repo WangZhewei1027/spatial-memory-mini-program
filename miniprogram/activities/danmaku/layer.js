@@ -1,14 +1,14 @@
-const { THREE } = require("../../../lib/three-runtime/runtime");
-const { createTextAsset } = require("../../../lib/three-runtime/text");
-const { disposeTree } = require("../../../lib/three-runtime/resources");
-const { createActivitySource } = require("./activity-source");
-const createRepulsion = require("../effects/repulsion");
+const { THREE } = require("../../lib/three-runtime/runtime");
+const { createTextAsset } = require("../../lib/three-runtime/text");
+const { disposeTree } = require("../../lib/three-runtime/resources");
+const { createActivitySource } = require("./source");
+const policy = require("./policy");
+const createRepulsion = require("../../components/xr-start/effects/repulsion");
 
 /** Both history and acknowledged live messages belong exclusively to this layer. */
 function registerDanmaku({ layers, getLocation, getStyle, onDiscovery, config, enabled = true }) {
-  const policy = config.danmaku;
   const entries = new Map(), queue = new Map(), seen = new Map();
-  const layout = { nodeList: [], flyingDanmakus: [], _frameDelta: 0 };
+  const layout = { nodeList: [], flyingEntries: [], _frameDelta: 0 };
   const repulsion = createRepulsion(config);
   let camera, nextPlaceAt = 0, source;
   function remove(id) { const entry = entries.get(id); queue.delete(id); if (entry) layer.remove(entry.node); seen.delete(id); }
@@ -58,14 +58,14 @@ function registerDanmaku({ layers, getLocation, getStyle, onDiscovery, config, e
         const [id, record] = queue.entries().next().value;
         queue.delete(id); place(record); nextPlaceAt = frame.now + policy.placeStaggerMs;
       }
-      layout.nodeList.length = 0; layout.flyingDanmakus.length = 0; layout._frameDelta = frame.dt;
+      layout.nodeList.length = 0; layout.flyingEntries.length = 0; layout._frameDelta = frame.dt;
       for (const entry of entries.values()) {
         if (entry.flying) {
           entry.age += frame.dt;
           const t = Math.min(1, entry.age / 0.6), ease = 1 - Math.pow(1 - t, 3);
           entry.node.position.lerpVectors(entry.start, entry.end, ease);
           entry.node.scale.setScalar(0.15 + ease * 0.85); entry.flying = t < 1;
-          if (entry.flying) layout.flyingDanmakus.push(entry);
+          if (entry.flying) layout.flyingEntries.push(entry);
         }
         layout.nodeList.push(entry);
       }
@@ -75,14 +75,14 @@ function registerDanmaku({ layers, getLocation, getStyle, onDiscovery, config, e
     onPause() { layer.clear("pause"); },
     onReset() {
       source?.reset(); queue.clear(); seen.clear(); nextPlaceAt = 0; camera = null;
-      layout.nodeList.length = 0; layout.flyingDanmakus.length = 0;
+      layout.nodeList.length = 0; layout.flyingEntries.length = 0;
       if (layout._repTrs) layout._repTrs.length = 0;
     },
-    onDispose() { layout.nodeList.length = 0; layout.flyingDanmakus.length = 0; },
+    onDispose() { layout.nodeList.length = 0; layout.flyingEntries.length = 0; },
   });
   source = createActivitySource({ capture: layer.capture, getLocation, onRecords: replace,
     onRemove: ids => { for (const id of ids) remove(id); }, onDiscovery, maxDistanceMeters: config.maxDistanceMeters });
-  return { layer, refresh: source.refresh, replaceRecords: source.replace,
+  return { id: "danmaku", layer, refresh: source.refresh, replaceRecords: source.replace,
     snapshot: () => ({ records: [...entries.keys()], queued: [...queue.keys()], flying: [...entries.values()].filter(e => e.flying).length }) };
 }
 module.exports = { registerDanmaku };

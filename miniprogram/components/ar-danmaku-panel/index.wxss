@@ -1,1 +1,8 @@
 @import "../../styles/ar-panel.wxss";
+.danmaku-send::after { border: none; }
+.danmaku-composer { display: flex; align-items: center; gap: 16rpx; margin-top: 12rpx; }
+.danmaku-input { flex: 1; min-width: 0; height: 88rpx; padding: 0 24rpx; border-radius: 12rpx; background: #363b34; color: #fff; font-size: 28rpx; }
+.danmaku-placeholder { color: #bec7ba; }
+.feature-panel .danmaku-send { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 88rpx; height: 88rpx; padding: 0; margin: 0; border-radius: 12rpx; background: #42633c; }
+/* WeChat's own disabled style uses !important and would grey out this label. */
+.feature-panel .danmaku-send[disabled] { background: #353a33 !important; opacity: 0.45; }

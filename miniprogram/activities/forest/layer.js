@@ -1,9 +1,11 @@
-const { THREE } = require("../../../lib/three-runtime/runtime");
-const { forestPoints, parseSnapshot } = require("../../../utils/forest-state");
-const { forestDisplacement } = require("../../../utils/forest-location");
-const { activityDistance, forestParticipantId, isCurrentActivityDiscovery, validActivityLocation, withinActivityScope } = require("../../../utils/activity-state");
-const { createTree, disposeForestNode } = require("./forest-tree");
-const { createOrbit } = require("./forest-orbit");
+const { THREE } = require("../../lib/three-runtime/runtime");
+const { forestPoints, parseSnapshot } = require("./state");
+const { forestDisplacement } = require("./location");
+const { activityDistance, validActivityLocation, withinActivityScope } = require("../../utils/activity-state");
+const { isCurrentActivityDiscovery } = require("../discovery");
+const { forestParticipantId } = require("./participant");
+const { createTree, disposeForestNode } = require("./tree");
+const { createOrbit } = require("./orbit");
 
 const RANGE = 40, LIMIT = 10, MAX_LEAVES = 100, MAX_AGE_MS = 30000;
 function freshLocation(gps) {
@@ -241,8 +243,9 @@ function registerNearbyForest(options) {
 }
 
 function registerForest(options) {
-  const { CONFIG, submitForestAction } = require("../../../utils/backend");
-  const { reportError } = require("../../../utils/report-error");
+  const { CONFIG } = require("../../utils/backend");
+  const { submitForestAction } = require("./api");
+  const { reportError } = require("../../utils/report-error");
   const { getLocation } = options;
   let sequence = 0;
   function inScope(activity, gps) {
@@ -294,7 +297,12 @@ function registerForest(options) {
     }
     if (current()) reconcile(records);
   }
-  return { layer, pickables };
+  // A tapped tree opens on this kind's own page, through its panel on the AR page.
+  function pick(node) {
+    return node.userData?.forest && node.parent === layer.root
+      ? { moduleId: "forest", action: "open", payload: node.userData.forest } : null;
+  }
+  return { id: "forest", layer, pickables, pick };
 }
 
 module.exports = { registerForest, registerNearbyForest };

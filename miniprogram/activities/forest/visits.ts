@@ -1,6 +1,6 @@
-import { submitForestAction } from "./backend";
-import { forestParticipantId } from "./activity-state";
-import { forestNews, parseSnapshot } from "./forest-state";
+import { submitForestAction } from "./api";
+import { forestParticipantId } from "./participant";
+import { forestNews, parseSnapshot } from "./state";
 
 const KEY = "forest:visits:v1";
 const LIMIT = 5;

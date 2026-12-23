@@ -340,16 +340,21 @@ Component({
             y = (touch.clientY - rect.top) / rect.height;
           this._tapPoint.set(x * 2 - 1, 1 - y * 2);
           this._raycaster.setFromCamera(this._tapPoint, this._runtime.camera);
+          const activityModules = Object.values(this._activityModules || {});
           const hits = this._raycaster.intersectObjects(
-            [...this.nodeList.map((e) => e.node), ...(this._renderModules?.forest?.pickables() || [])],
+            [...this.nodeList.map((e) => e.node), ...activityModules.flatMap((module) => module.pickables?.() || [])],
             true,
           );
           if (hits.length) {
             let node = hits[0].object;
             while (node) {
-              if (node.userData?.forest && node.parent === this._renderModules?.forest?.layer.root) {
-                this.triggerEvent("forestopen", node.userData.forest);
-                return;
+              // A tap on a kind of activity's own object goes to that kind's panel on the page.
+              for (const module of activityModules) {
+                const action = module.pick?.(node);
+                if (action) {
+                  this.triggerEvent("moduleaction", action);
+                  return;
+                }
               }
               const entry = this.nodeList.find((e) => e.node === node);
               if (entry) {

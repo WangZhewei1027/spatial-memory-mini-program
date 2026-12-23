@@ -76,7 +76,9 @@ function launch() {
     Date: class extends Date { static now() { return state.clock; } },
     setInterval(fn, ms) { const key = ms === 10000 ? "watch" : "timer"; state[key] = fn; return key; },
     clearInterval(key) { state[key] = null; } });
-  const modules = new Map([[path.join(root, "utils/backend"), backend]]);
+  // This kind's own endpoint is stubbed with the rest of the backend.
+  const modules = new Map([[path.join(root, "utils/backend"), backend],
+    [path.join(root, "activities/forest/api"), { forestMediaUrl: backend.forestMediaUrl, submitForestAction: body => backend.submitForestAction(body) }]]);
   function load(file) {
     if (modules.has(file)) return modules.get(file);
     const mod = { exports: {} }, ext = fs.existsSync(file + ".ts") ? "ts" : "js";
@@ -89,10 +91,10 @@ function launch() {
   load(path.join(root, "pages/forest/forest"));
   // Use the production geographic filter and reconciliation. No GPU is needed
   // until the first tracked frame builds the models.
-  const render = path.join(root, "components/xr-start/render-modules");
+  const render = path.join(root, "activities/forest");
   modules.set(path.join(root, "lib/three-runtime/runtime"), {});
-  modules.set(path.join(render, "forest-tree"), {});
-  const { registerNearbyForest } = load(path.join(render, "forest"));
+  modules.set(path.join(render, "tree"), {});
+  const { registerNearbyForest } = load(path.join(render, "layer"));
   const layer = registerNearbyForest({
     getLocation: () => state.nearby?.fix,
     layers: { register: spec => ({ enabled: true, clear: spec.onReset }) },
@@ -117,7 +119,7 @@ function launch() {
   const start = async (entry = { placementId: activity.id, treeId: tree.id }) => {
     page.onLoad(entry); page.onShow(); await tick();
   };
-  return { state, page, start, visits: load(path.join(root, "utils/forest-visits")), location: load(path.join(root, "utils/forest-location")) };
+  return { state, page, start, visits: load(path.join(root, "activities/forest/visits")), location: load(path.join(root, "activities/forest/location")) };
 }
 
 test("树详情页的容器不会套用树形插图的固定宽高和阴影", () => {
@@ -130,7 +132,8 @@ test("树详情页的容器不会套用树形插图的固定宽高和阴影", ()
 
 test("林路只保留发现与我的林子，旧入口与操作不能再触发兑换或关联种植", async () => {
   const wxml = fs.readFileSync(path.join(root, "pages/forest/forest.wxml"), "utf8");
-  const me = fs.readFileSync(path.join(root, "pages/me/me.wxml"), "utf8");
+  // The "me" page shows the cards this kind defines.
+  const me = fs.readFileSync(path.join(root, "activities/forest/definition.ts"), "utf8");
   assert.doesNotMatch(wxml + me, /种子|积分|贡献|幼苗|母树|连根|成林|关联的树|polyline=|data-action="(?:collect|exchange)"/);
   assert.deepEqual([...new Set([...wxml.matchAll(/data-tab="([^"]+)"/g)].map(m => m[1]))], ["discover", "mine"]);
   assert.match(wxml, /wx:elif="{{!simulated && view}}"[\s\S]+>种在这里<\/button>/);

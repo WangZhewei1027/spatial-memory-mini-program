@@ -1,6 +1,6 @@
-const { registerForest } = require("./forest");
 const { registerScene } = require("./scene");
-const { registerDanmaku } = require("./danmaku");
+const { activityDefinitions } = require("../../../activities/registry");
+require("../../../activities/index");
 
 /** Feature assembly only. RenderLayers itself has no knowledge of these modules. */
 module.exports = (config) => ({
@@ -18,20 +18,25 @@ module.exports = (config) => ({
       },
     });
     const scene = registerScene({ layers, host: this, staggerMs: config.placeStaggerMs });
-    const forest = registerForest({ layers, enabled: !this._scenePreviewMode,
-      getLocation: () => this.currentGPS, getHeading: () => this._compassHeading });
-    const danmaku = registerDanmaku({ layers, config, enabled: !this._scenePreviewMode,
-      getLocation: () => this.currentGPS, getStyle: () => this._textAssetStyle,
+    // Each kind of activity registers its own layers; this file never names a kind.
+    const activities = {};
+    const context = { layers, config, enabled: !this._scenePreviewMode,
+      getLocation: () => this.currentGPS, getHeading: () => this._compassHeading, getStyle: () => this._textAssetStyle,
       onDiscovery: detail => {
-        layers.dispatch("forest", "availability", detail);
+        this._broadcastActivities(detail);
         this.triggerEvent("activitiesload", detail);
       },
-    });
+    };
+    for (const definition of activityDefinitions()) {
+      const module = definition.registerLayers?.(context);
+      if (module) activities[definition.type] = module;
+    }
+    this._activityModules = activities;
     const confetti = layers.register({ id: "confetti", label: "彩带", order: 200, depth: "isolated", lit: false, enabled: false,
       onPause: () => this.stopRandomConfetti(), onReset: () => this.stopRandomConfetti(),
       onFrame: ({ dt }) => { this._frameDelta = dt; this.startRandomConfetti(); this.tickConfetti(); },
     });
-    this._renderModules = { world, scene, forest, danmaku, confetti };
+    this._renderModules = { world, scene, ...activities, confetti };
     this.scene = world.root.parent;
     this.shadowRoot = world.root;
     this._syncRenderModules();
@@ -40,18 +45,24 @@ module.exports = (config) => ({
     const modules = this._renderModules;
     if (!modules) return;
     modules.world.setEnabled(!this._scenePreviewMode);
-    modules.forest.layer.setEnabled(!this._scenePreviewMode);
-    modules.danmaku.layer.setEnabled(!this._scenePreviewMode);
+    for (const module of Object.values(this._activityModules)) module.layer.setEnabled(!this._scenePreviewMode);
     modules.confetti.setEnabled(!this._scenePreviewMode && this._confettiEnabled && this.retrievalMode !== "anchor");
   },
   _getRenderLayer(type) { return type === "scene" ? this._renderModules?.scene.layer : this._renderModules?.world; },
-  refreshActivityContent() { return this._renderModules?.danmaku.refresh(); },
-  applyActivityAvailability(activities, discoverySequence) {
-    this._runtime?.layers.dispatch("forest", "availability", { activities, discoverySequence });
-    return this._runtime?.layers.dispatch("danmaku", "availability", { activities, discoverySequence });
+  /** Every kind hears about a new activity list, whoever loaded it. */
+  _broadcastActivities(detail) {
+    for (const module of Object.values(this._activityModules || {})) this._runtime?.layers.dispatch(module.id, "availability", detail);
   },
-  showDanmakuInXR(text, record) {
-    return this._runtime?.layers.dispatch("danmaku", "publish", { text, record });
+  refreshActivityContent() {
+    for (const module of Object.values(this._activityModules || {})) module.refresh?.();
+  },
+  applyActivityAvailability(activities, discoverySequence) {
+    this._broadcastActivities({ activities, discoverySequence });
+  },
+  /** Sends one kind's own action to its AR layer, e.g. a message the visitor just posted. */
+  dispatchActivity(type, action, payload) {
+    const module = this._activityModules?.[type];
+    return module ? this._runtime?.layers.dispatch(module.id, action, payload) : undefined;
   },
   onRenderLayersChange(layers) { if (!this._disposed) this.triggerEvent("renderlayers", { layers }); },
   onRenderLayerError({ moduleId, phase, error }) {

@@ -8,7 +8,8 @@ import {
   setConfig,
 } from "../../utils/backend";
 import { scenePreviewUrl } from "../../utils/entry-navigation";
-import { countForestNews } from "../../utils/forest-visits";
+import "../../activities/index";
+import { activityDefinitions, type ActivityCard } from "../../activities/registry";
 import { reportError } from "../../utils/report-error";
 
 interface HistoryItem {
@@ -27,14 +28,31 @@ function formatViewedAt(timestamp: number): string {
   return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()} ${hour}:${minute}`;
 }
 
+/** Each kind of activity may put its own links above the history. */
+function activityCards(loaded = new Map<string, ActivityCard[]>()): ActivityCard[] {
+  return activityDefinitions().flatMap(definition => loaded.get(definition.type) || definition.profileCards?.() || []);
+}
+
 Page({
   _refreshingNames: false,
-  data: { forestNews: 0, history: [] as HistoryItem[], showOfficeVps: wx.getAccountInfoSync().miniProgram.envVersion === "develop" },
+  _activityCards: 0,
+  data: { activityCards: activityCards(), history: [] as HistoryItem[], showOfficeVps: wx.getAccountInfoSync().miniProgram.envVersion === "develop" },
 
   onShow() {
     this.refreshHistory();
     void this.refreshHistoryNames();
-    void countForestNews().then(forestNews => this.setData({ forestNews }));
+    this.refreshActivityCards();
+  },
+
+  refreshActivityCards() {
+    const revision = ++this._activityCards, loaded = new Map<string, ActivityCard[]>();
+    for (const definition of activityDefinitions()) {
+      void definition.refreshProfileCards?.().then(cards => {
+        if (revision !== this._activityCards) return;
+        loaded.set(definition.type, cards);
+        this.setData({ activityCards: activityCards(loaded) });
+      });
+    }
   },
 
   refreshHistory() {

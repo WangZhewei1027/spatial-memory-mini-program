@@ -1,6 +1,6 @@
-const { THREE } = require("../../../lib/three-runtime/runtime");
-const { layoutText, splitGraphemes } = require("../../../lib/three-runtime/text");
-const { colors, shapes } = require("../../../utils/forest-state");
+const { THREE } = require("../../lib/three-runtime/runtime");
+const { layoutText, splitGraphemes } = require("../../lib/three-runtime/text");
+const { colors, shapes } = require("./state");
 
 const FONT = 34;
 const TURN = Math.PI * 2;

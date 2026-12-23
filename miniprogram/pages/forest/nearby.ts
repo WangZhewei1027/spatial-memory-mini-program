@@ -1,7 +1,9 @@
-import { fetchActivities, submitForestAction } from "../../utils/backend";
-import { forestParticipantId, parseActivityPlacements, type ActivityPlacement } from "../../utils/activity-state";
-import { ForestLocationDenied, forestFix, locateForest, type ForestFix } from "../../utils/forest-location";
-import { parseSnapshot } from "../../utils/forest-state";
+import type { ActivityPlacement } from "../../utils/activity-state";
+import { requestActivities } from "../../activities/discovery";
+import { submitForestAction } from "../../activities/forest/api";
+import { forestParticipantId } from "../../activities/forest/participant";
+import { ForestLocationDenied, forestFix, locateForest, type ForestFix } from "../../activities/forest/location";
+import { parseSnapshot } from "../../activities/forest/state";
 import { sharesMapSensors } from "./plane";
 
 export type ForestActivity = ActivityPlacement & { organizationId: string };
@@ -11,9 +13,7 @@ export type NearbyItem = { treeId: string; label: string };
 // placement, including changes to its boundary and legacy planting sites.
 export async function loadNearby(activity: ForestActivity, active = () => true) {
   const { organizationId, workspace_id, id } = activity;
-  const response = await fetchActivities(workspace_id, organizationId);
-  if (response.statusCode !== 200) throw new Error("活动加载失败");
-  const current = parseActivityPlacements(response.data, false).find(a =>
+  const current = (await requestActivities(organizationId, workspace_id, false)).find(a =>
     a.id === id && a.type === "forest" && a.workspace_id === workspace_id);
   if (!current || !active()) return null;
   const participant_id = await forestParticipantId();

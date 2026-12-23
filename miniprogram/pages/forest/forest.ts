@@ -1,9 +1,12 @@
-import { CONFIG, fetchActivities, forestMediaUrl, loadScanHistory, submitForestAction } from "../../utils/backend";
-import { activityDistance, forestParticipantId, activityRequestKey, parseActivityPlacements, withinActivityScope } from "../../utils/activity-state";
-import { distanceText, forestOffset, locateForest, type ForestFix } from "../../utils/forest-location";
-import { forestUrl } from "../../utils/entry-navigation";
-import { rememberForest } from "../../utils/forest-visits";
-import { colors, defaultSelection, forestPoints, forestView, parseSnapshot, plantingIssue, shapes, type ForestSnapshot, type Mark, type Selection } from "../../utils/forest-state";
+import { CONFIG, loadScanHistory } from "../../utils/backend";
+import { activityDistance, activityRequestKey, withinActivityScope } from "../../utils/activity-state";
+import { requestActivities } from "../../activities/discovery";
+import { forestMediaUrl, submitForestAction } from "../../activities/forest/api";
+import { forestParticipantId } from "../../activities/forest/participant";
+import { distanceText, forestOffset, locateForest, type ForestFix } from "../../activities/forest/location";
+import { forestUrl } from "../../activities/forest/navigation";
+import { rememberForest } from "../../activities/forest/visits";
+import { colors, defaultSelection, forestPoints, forestView, parseSnapshot, plantingIssue, shapes, type ForestSnapshot, type Mark, type Selection } from "../../activities/forest/state";
 import { ensureMediaAudioOutput } from "../../lib/three-runtime/audio-output";
 import { visitorMessage } from "../../utils/report-error";
 import { usesSimulatedCamera } from "../../utils/camera-environment";
@@ -41,9 +44,7 @@ async function discover(entry: Entry) {
   }
   const responses = await Promise.allSettled([...teams].map(async ([id, name]) => {
     const workspace = entry.placementId ? entry.workspaceId || CONFIG.workspaceId : undefined;
-    const res = await fetchActivities(workspace, id);
-    if (res.statusCode !== 200) throw new Error("活动加载失败，请下拉重试。");
-    return parseActivityPlacements(res.data, !workspace)
+    return (await requestActivities(id, workspace))
       .filter(a => a.type === "forest" && (!workspace || a.workspace_id === workspace))
       .map(a => ({ ...a, organizationId: id, display_name: name ? name + " · " + a.display_name : a.display_name }));
   }));

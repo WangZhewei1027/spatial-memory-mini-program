@@ -1,7 +1,7 @@
 const { THREE } = require("../../lib/three-runtime/runtime");
 const { validMatrix } = require("../../lib/three-runtime/vk-renderer");
-const { registerNearbyForest } = require("../xr-start/render-modules/forest");
-const { createTree, disposeForestNode } = require("../xr-start/render-modules/forest-tree");
+const { registerNearbyForest } = require("../../activities/forest/layer");
+const { createTree, disposeForestNode } = require("../../activities/forest/tree");
 const { simulatedFloor, simulatedHit } = require("./simulator");
 
 const RANGE = 8;

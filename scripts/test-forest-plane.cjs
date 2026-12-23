@@ -122,7 +122,7 @@ function fixture(options = {}) {
 
 test("Memory tree notes rotate through real depth, billboard toward the eye and release textures", () => {
   const { load, close } = fixture();
-  const { createViewer } = load(path.join(root, "components/xr-start/render-modules/forest-viewer"));
+  const { createViewer } = load(path.join(root, "activities/forest/viewer"));
   const viewer = createViewer({ reducedMotion:true });
   viewer.resize(356,229);
   const tree = { ...draft, id:"depth", growth:.85 };
@@ -161,7 +161,7 @@ test("Memory tree notes rotate through real depth, billboard toward the eye and 
 
 test("Automatic message motion changes the local X/Z angle without re-rasterizing text", () => {
   const { load, close } = fixture();
-  const { createViewer } = load(path.join(root, "components/xr-start/render-modules/forest-viewer"));
+  const { createViewer } = load(path.join(root, "activities/forest/viewer"));
   const viewer = createViewer();
   viewer.resize(1080,620);
   viewer.show({ ...draft, id:"orbit", growth:1 }, [{ author:draft.author, size:2, content:"愿望".repeat(60) }]);

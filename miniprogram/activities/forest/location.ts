@@ -1,4 +1,4 @@
-import { validActivityLocation, type ActivityLocation } from "./activity-state";
+import { validActivityLocation, type ActivityLocation } from "../../utils/activity-state";
 
 export interface ForestFix extends ActivityLocation { accuracy: number }
 export interface ForestOffset { east: number; north: number }

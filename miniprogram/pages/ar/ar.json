@@ -7,7 +7,8 @@
     "ar-shop-compass": "../../components/ar-shop-compass/index",
     "ar-shop-overlays": "../../components/ar-shop-overlays/index",
     "ar-recognition-controls": "../../components/ar-recognition-controls/index",
-    "ar-danmaku-panel": "../../components/ar-danmaku-panel/index"
+    "ar-danmaku-panel": "../../components/ar-danmaku-panel/index",
+    "ar-forest-panel": "../../components/ar-forest-panel/index"
   },
   "disableScroll": true
 }

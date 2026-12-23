@@ -1,5 +1,6 @@
-import { activityDistance, FOREST_SPECIES, validActivityLocation, type ActivityLocation, type ActivityPlacement, type ActivityPoint, type ForestSpecies } from "./activity-state";
-import { distanceText, mapPosition, type ForestFix, type ForestOffset } from "./forest-location";
+import { activityDistance, validActivityLocation, type ActivityLocation, type ActivityPlacement, type ActivityPoint } from "../../utils/activity-state";
+import { FOREST_SPECIES, type ForestSpecies } from "./config";
+import { distanceText, mapPosition, type ForestFix, type ForestOffset } from "./location";
 
 export const TREE_NAME = "记忆树";
 export const colors = { jade: "#94d5ac", amber: "#ffca7c", rose: "#f1a4ac", sky: "#95d5ed", violet: "#d0b3fa" };

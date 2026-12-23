@@ -13,15 +13,13 @@ const XR_CONFIG = {
   // evict 策略：
   //   - 'farthest'：离用户【位置】最远的先踢。距离在转头时不变，只有走远才变，
   //                 内容随移动平滑新旧交替，不会因视线晃动闪进闪出。
-  //   - 'fifo'    ：注册顺序最旧的先踢（仅短命弹幕用）。
+  //   - 'fifo'    ：注册顺序最旧的先踢（仅短命的活动节点用）。
   buckets: {
     scene: { cap: 1, evict: "farthest" },
     heavy: { cap: 6, evict: "farthest" },
     light: { cap: 20, evict: "farthest" },
     audio: { cap: 6, evict: "farthest" },
   },
-  // Activity rendering has its own queue, capacity and spatial layout.
-  danmaku: { historyCapacity: 20, liveCapacity: 8, placeStaggerMs: 40, minDistance: 1.5, maxDistance: 5 },
   // 最小停留时间（毫秒）：节点出现后此窗口内不参与驱逐，防止"刚淡入就被挤掉"的一闪。
   // 某桶找不到已过龄的可驱逐节点时，回退到无视此保护以保证 cap 是硬上限。
   minLifetimeMs: 1500,

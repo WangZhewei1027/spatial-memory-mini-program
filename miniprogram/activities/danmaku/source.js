@@ -1,6 +1,7 @@
-const { CONFIG, fetchActivities, fetchActivityRecords } = require("../../../utils/backend");
-const { reportError } = require("../../../utils/report-error");
-const { acceptActivityDiscovery, isCurrentActivityDiscovery, nextActivityDiscoverySequence, parseActivityPlacements, validActivityLocation, withinActivityScope } = require("../../../utils/activity-state");
+const { CONFIG, fetchActivityRecords } = require("../../utils/backend");
+const { reportError } = require("../../utils/report-error");
+const { validActivityLocation, withinActivityScope } = require("../../utils/activity-state");
+const { acceptActivityDiscovery, isCurrentActivityDiscovery, nextActivityDiscoverySequence, requestActivities } = require("../discovery");
 
 /** Activity discovery owns its requests and revisions; the sink owns presentation. */
 function createActivitySource({ capture, getLocation, onRecords, onRemove, onDiscovery, maxDistanceMeters = 20 }) {
@@ -35,10 +36,8 @@ function createActivitySource({ capture, getLocation, onRecords, onRemove, onDis
         workspaceId === CONFIG.workspaceId && isCurrentActivityDiscovery(request.sequence);
       try {
         if (!organizationId || !validActivityLocation(location)) { source.replace([]); return; }
-        const response = await fetchActivities(workspaceId, organizationId);
+        const activities = await requestActivities(organizationId, workspaceId);
         if (!current()) return;
-        if (response.statusCode !== 200) throw new Error("活动加载失败");
-        const activities = parseActivityPlacements(response.data, !workspaceId);
         if (!acceptActivityDiscovery(request.sequence)) return;
         source.applyAvailability(activities, request.sequence);
         onDiscovery({ activities, discoverySequence: request.sequence });

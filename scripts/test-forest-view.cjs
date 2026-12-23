@@ -39,7 +39,7 @@ function mount({ defer = false, webgl = true } = {}) {
     "../../lib/three-runtime/runtime": {
       ...runtime, THREE: { WebGLRenderer }, probeWebGL2(gl) { if (!gl) runtime.probeWebGL2(gl); },
     },
-    "../xr-start/render-modules/forest-viewer": { createViewer: () => viewer },
+    "../../activities/forest/viewer": { createViewer: () => viewer },
     "../../utils/report-error": { reportError: (source, error) => errors.push(error.message) },
   };
   let def, open, intersection;

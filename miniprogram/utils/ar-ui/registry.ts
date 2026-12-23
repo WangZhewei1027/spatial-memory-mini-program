@@ -8,6 +8,10 @@ export type ModuleDefinition = {
   autoExpand?: boolean;
   actions?: Record<string, (payload: any) => unknown>;
   onActivate?: () => void;
+  /** Runs when the visitor picks this panel's tab. Returning true means it acted instead of opening the panel. */
+  onSelect?: () => boolean;
+  /** The panel has a text field, so the shell makes room for the keyboard while it is open. */
+  keyboard?: boolean;
 };
 export const emptyUiSnapshot = () => ({ bottomNavItems: [] as { key: string; label: string; icon: string; badge: string }[],
   activeBottomPanel: "", bottomPanelExpanded: true, debugItems: [] as DebugItem[],
@@ -69,6 +73,7 @@ export function createUiRegistry(onChange: (snapshot: Snapshot) => void) {
     select(id: string) {
       const entry = modules.get(id);
       if (disposed || !entry?.enabled || entry.definition.slot !== "bottom" || !entry.definition.navigation) return;
+      if (entry.definition.onSelect?.() === true) return;
       expanded = id !== selected || !expanded; selected = id; chosen = true; flush();
     },
     dispatch(event: ModuleAction) {
@@ -77,6 +82,8 @@ export function createUiRegistry(onChange: (snapshot: Snapshot) => void) {
       if (disposed || !entry?.enabled || !actions || !Object.prototype.hasOwnProperty.call(actions, event.action)) return false;
       actions[event.action](event.payload); return true;
     },
+    /** Whether the open bottom panel takes keyboard input. */
+    usesKeyboard: () => !disposed && expanded && !!modules.get(selected)?.definition.keyboard,
     dispose() { disposed = true; modules.clear(); },
   };
 }

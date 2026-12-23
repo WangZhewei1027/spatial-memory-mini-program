@@ -2,6 +2,37 @@
 
 地图里的店铺打卡、弹幕留言和林路由 Web 的活动投放决定。小程序从 `/api/miniapp/activities` 获取当前地图的启用活动，并带上 `supports_forest=1` 表明支持林路。旧版小程序没有这个参数，服务端会过滤林路，避免影响原有活动列表解析。同一地图的多个活动可分别选择。团队“全部地图”入口使用团队范围查询，以“活动名 · 地图名”区分不同地图上的同名活动。
 
+## 活动接口
+
+每种活动在 `miniprogram/activities/<种类>/` 里有一份定义，由 [`activities/index.ts`](../miniprogram/activities/index.ts) 登记。通用代码遍历登记表，不写任何一种活动的名字，[边界测试](../scripts/test-activity-boundary.cjs)会检查这一点。
+
+| 种类 | 类型值 | 目录 |
+| --- | --- | --- |
+| 弹幕留言 | `danmaku` | [`activities/danmaku/`](../miniprogram/activities/danmaku/) |
+| 店铺打卡 | `shop_checkin` | [`activities/shop/`](../miniprogram/activities/shop/) |
+| 林路 | `forest` | [`activities/forest/`](../miniprogram/activities/forest/) |
+
+一份定义（[`ActivityDefinition`](../miniprogram/activities/registry.ts)）可以提供这些部分，都是可选的：
+
+| 部分 | 作用 |
+| --- | --- |
+| `parseConfig`、`parsePoint` | 检查这种活动自己的设置和点位字段 |
+| `listQuery` | 请求活动列表时附带的标记，告诉服务端本版本能展示这种活动 |
+| `registerLayers` | 在 AR 画面里注册自己的渲染层，可处理对自己物体的点击 |
+| `arPage` | 地图 AR 页上的数据、方法、底部面板和动作 |
+| `entryCards` | 地图入口页上的卡片 |
+| `profileCards`、`refreshProfileCards` | “我”页面上的卡片及其动态 |
+
+活动列表只在 [`activities/discovery.ts`](../miniprogram/activities/discovery.ts) 请求和解析。地图 AR 页、AR 组件、入口页和林路页各自决定何时刷新，都调用其中的 `requestActivities`。两次请求的回答可能乱序，每次请求取一个序号，只应用不比已应用的更旧的回答。
+
+服务端返回本版本不认识的活动类型时，这一项被跳过，并以 `activities.unknownType` 上报一次，其余活动照常显示。
+
+新增一种活动的步骤：
+
+1. 新建 `activities/<种类>/definition.ts`，在 `activities/index.ts` 登记。
+2. 需要界面时，新建以种类命名的组件，在 `pages/ar/ar.json` 和 `ar.wxml` 中声明。页面的 WXML 是通用文件里唯一出现种类名的地方。
+3. 服务端与管理后台的对应改动见 Web 仓库的活动文档。
+
 ## 林路
 
 操作图解见[林路 · AR 种树功能说明](forest-guide.md)。本地可运行 `npm run demo:forest` [离线演示记忆树生长](local-development.md#离线演示记忆树生长)。
@@ -61,15 +92,15 @@
 
 底部“打卡”入口需点击才打开活动面板，即使地图仅有打卡活动也默认收起。罗盘只随展开的打卡面板显示，切换到其他标签或收起面板会同时隐藏打卡详情和罗盘；组件实例、当前活动与卡片、在途请求及导航数据继续保留，重新打开时刷新服务端进度。
 
-独立的 `pages/ar/modules/shop.ts` 注册模块接收业务组件的 `target`、`compass`、`reward` 动作，分别交给 XR、`top-center` slot 中的 `ar-shop-compass` 和 `overlay` slot 中的 `ar-shop-overlays`。罗盘位置由 shell 管理，奖励弹窗通过 `closeReward`、`saveReward` 回传操作，不受底部面板收起影响。停用活动按刷新结果清理，没有可用打卡活动时移除入口及导航目标。
+[`activities/shop/ar-page.ts`](../miniprogram/activities/shop/ar-page.ts) 注册的模块接收业务组件的 `target`、`compass`、`reward` 动作，分别交给 XR、`top-center` slot 中的 `ar-shop-compass` 和 `overlay` slot 中的 `ar-shop-overlays`。罗盘位置由 shell 管理，奖励弹窗通过 `closeReward`、`saveReward` 回传操作，不受底部面板收起影响。停用活动按刷新结果清理，没有可用打卡活动时移除入口及导航目标。
 
 ## 弹幕留言
 
 留言选择具体活动投放后提交到 `/activity-records`，遵循活动统一的范围及字数配置，留言数据继续按地图关联隔离。发送期间禁用重复提交，成功后清空输入并播放动画；网络失败保留原文，重试使用相同的请求标识及请求体。
 
-底部 `ar-danmaku-panel` 承载活动选择、范围提示、输入与发送，也显示活动加载和失败重试提示。组件通过 `moduleaction` 将意图交给 `pages/ar/modules/activities.ts` 的注册动作；活动加载诊断同时发布到顶部调试栏。切换标签或收起面板保留草稿与所选活动，键盘仅在留言面板展开时抬高底部区域。
+底部 `ar-danmaku-panel` 承载活动选择、范围提示、输入与发送，也显示活动加载和失败重试提示。组件通过 `moduleaction` 将意图交给 [`activities/danmaku/ar-page.ts`](../miniprogram/activities/danmaku/ar-page.ts) 的注册动作；活动加载诊断同时发布到顶部调试栏。切换标签或收起面板保留草稿与所选活动，键盘仅在留言面板展开时抬高底部区域。
 
-AR 的 `render-modules/activity-source.js` 独立拉取活动列表及各投放的可见留言，交给 `render-modules/danmaku.js` 展示。活动模块拥有独立渲染层、队列、容量和布局；普通素材发现接口不承载活动数据，活动记录 ID 也不进入普通素材索引。
+AR 的 `activities/danmaku/source.js` 通过活动发现取得活动列表，再拉取各投放的可见留言，交给 `activities/danmaku/layer.js` 展示。活动模块拥有独立渲染层、队列、容量和布局；普通素材发现接口不承载活动数据，活动记录 ID 也不进入普通素材索引。
 
 GPS 与匹配识别模式均每十秒刷新一次活动及留言，即使访客停留不动也会重新检查。移出范围、暂停活动、隐藏留言或请求失败时会清理相应活动节点和待展示队列；切换识别模式、进入后台或离开页面后的迟到响应不会恢复旧内容。活动列表刷新同时更新页面入口。
 

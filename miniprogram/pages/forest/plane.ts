@@ -1,6 +1,6 @@
-import { TREE_NAME, type ForestSnapshot, type Mark } from "../../utils/forest-state";
+import { TREE_NAME, type ForestSnapshot, type Mark } from "../../activities/forest/state";
 import type { ActivityPlacement } from "../../utils/activity-state";
-import type { ForestFix } from "../../utils/forest-location";
+import type { ForestFix } from "../../activities/forest/location";
 
 export type PlanePhase = "starting" | "scanning" | "ready" | "occupied" | "placed" | "lost" | "error";
 export type PlaneStatus = { phase: PlanePhase; message?: string; simulated?: boolean };

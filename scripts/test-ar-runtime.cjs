@@ -566,7 +566,7 @@ async function main() {
   // Exercise the actual production layer, GPU buffers, camera ray and public request.
   {
     const { CONFIG } = load(path.join(root, "utils/backend"));
-    const { nextActivityDiscoverySequence } = load(path.join(root, "utils/activity-state"));
+    const { nextActivityDiscoverySequence } = load(path.join(root, "activities/discovery"));
     const { camera, layers } = host._runtime, { forest, danmaku } = host._renderModules;
     const events = [], requests = [];
     const request = wx.request;
@@ -632,7 +632,7 @@ async function main() {
         fn({ width: 200, height: 200, left: 0, top: 0 }); return this;
       }, exec() {} }; } };
     tapHost.onCanvasTap({ changedTouches: [{ clientX: 100 * (hit.x + 1), clientY: 100 * (1 - hit.y) }] });
-    assert.deepEqual(events, [{ name: "forestopen", placementId: activity.id, treeId: base.id }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(events)), [{ name: "moduleaction", moduleId: "forest", action: "open", payload: { placementId: activity.id, treeId: base.id } }]);
     const noteHit = note.getWorldPosition(new THREE.Vector3()).project(camera);
     tapHost.onCanvasTap({ changedTouches: [{ clientX: 100 * (noteHit.x + 1), clientY: 100 * (1 - noteHit.y) }] });
     assert.equal(events.length, 2);
@@ -676,7 +676,7 @@ async function main() {
     await respond(); layers.update(1650, true);
     assert.equal(forest.pickables().length, 0, "late response cannot undo a pause");
     // Historical records must use the same branch geometry as new trees.
-    const { createTree, disposeForestNode } = load(path.join(root, "components/xr-start/render-modules/forest-tree"));
+    const { createTree, disposeForestNode } = load(path.join(root, "activities/forest/tree"));
     const geometry = (species) => {
       const { node } = createTree({ ...base, species }, []);
       const matrices = Array.from(node.getObjectByName("branches").instanceMatrix.array);
@@ -819,7 +819,7 @@ async function main() {
     camera.position.z = 0; camera.updateMatrixWorld(true);
     // The planting camera consumes the current page snapshot. Its workspace
     // need not match the main AR scan, and no network request is necessary.
-    const { registerNearbyForest } = load(path.join(root, "components/xr-start/render-modules/forest"));
+    const { registerNearbyForest } = load(path.join(root, "activities/forest/layer"));
     const plantingCamera = new THREE.PerspectiveCamera();
     const plantingLayers = attachLayers({ camera: plantingCamera });
     let gps = null, heading = 0;
@@ -893,7 +893,7 @@ async function main() {
   host._runtime.layers.update(1000, true);
   const history = danmaku.layer.root.children[0];
   assert.ok(history, "real text renderer accepts activity history while scanning");
-  host.showDanmakuInXR("Live while scanning", { id: "coexist-live", placement_id: "activity-placement" });
+  host.dispatchActivity("danmaku", "publish", { text: "Live while scanning", record: { id: "coexist-live", placement_id: "activity-placement" } });
   const live = danmaku.layer.root.children[1];
   assert.ok(live, "acknowledged messages render while scanning");
   const activityCurrent = danmaku.layer.capture();
@@ -1050,7 +1050,7 @@ async function main() {
   assert.equal(modelReleases, 1);
   assert.equal(host.shadowRoot.children.length, 0);
   // Unacknowledged local text is still rejected, including in matching mode.
-  host.showDanmakuInXR("not associated with the matched anchor");
+  host.dispatchActivity("danmaku", "publish", { text: "not associated with the matched anchor" });
   assert.equal(host.shadowRoot.children.length, 0);
   host._clearRemoteAssets();
   console.log(
@@ -1281,7 +1281,7 @@ async function main() {
     "assets/video.js",
     "assets/text.js",
     "assets/huge.js",
-    "render-modules/danmaku.js",
+    "../../activities/danmaku/layer.js",
     "effects/confetti.js",
   ]) {
     assert.doesNotMatch(

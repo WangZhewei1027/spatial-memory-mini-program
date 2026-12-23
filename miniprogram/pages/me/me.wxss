@@ -86,4 +86,4 @@
 .grove-mark { width: 56rpx; height: 56rpx; }
 .grove-entry.plant-entry { margin-bottom: 0; border-radius: 24rpx 24rpx 0 0; }
 .plant-entry + .grove-entry { border-radius: 0 0 24rpx 24rpx; border-top: 1rpx solid #3c5346; padding-left: 104rpx; }
-.grove-entry .forest-news { color: #c8f4a6; font-weight: 600; }
+.grove-entry .card-news { color: #c8f4a6; font-weight: 600; }

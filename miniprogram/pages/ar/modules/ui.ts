@@ -1,10 +1,10 @@
 import type { ArPageContext, DetailEvent } from "./context";
 import { createUiRegistry, emptyUiSnapshot } from "../../../utils/ar-ui/registry";
+import { activityDefinitions } from "../../../activities/registry";
 import { registerActivities } from "./activities";
 import { registerRecognition } from "./recognition";
 import { registerRuntime } from "./runtime";
 import { registerSensors } from "./sensors";
-import { registerShop } from "./shop";
 
 export const uiData = { ...emptyUiSnapshot(), keyboardHeight: 0 };
 export const uiMethods = {
@@ -16,13 +16,14 @@ export const uiMethods = {
       this.setData({ ...snapshot, ...(selectionChanged ? { keyboardHeight: 0 } : {}) });
     });
     (this as any)._uiRegistry = registry;
-    (this as any)._uiModules = [registerRuntime(this, registry), registerRecognition(this, registry), registerActivities(this, registry), registerShop(this, registry), registerSensors(this, registry)];
+    (this as any)._uiModules = [registerRuntime(this, registry), registerRecognition(this, registry), registerActivities(this, registry), registerSensors(this, registry)];
   },
   syncUI() {
     if ((this as any)._unloaded) return;
     this.ensureUI();
     (this as any)._uiRegistry.batch(() => { for (const module of (this as any)._uiModules) module.sync(); });
-    if (!this.data.activeDanmaku && this.data.keyboardHeight) { wx.hideKeyboard?.(); this.setData({ keyboardHeight: 0 }); }
+    // The keyboard belongs to whichever kind of activity has a text field ready.
+    if (this.data.keyboardHeight && !activityDefinitions().some(kind => kind.arPage?.usesKeyboard?.(this))) { wx.hideKeyboard?.(); this.setData({ keyboardHeight: 0 }); }
   },
   onModuleAction(event: DetailEvent) {
     this.ensureUI();
@@ -30,16 +31,12 @@ export const uiMethods = {
   },
   onPanelChange(event: DetailEvent) {
     this.ensureUI();
-    if (event.detail.id === "forest" && this.data.forestActivities.length === 1) {
-      this.openForest(this.data.forestActivities[0].id);
-      return;
-    }
     (this as any)._uiRegistry?.select(event.detail.id);
   },
   onKeyboardHeightChange(event: DetailEvent) {
     const height = Number(event.detail?.height);
     if (!Number.isFinite(height)) return;
-    const keyboardHeight = this.data.activeBottomPanel === "danmaku" && this.data.bottomPanelExpanded ? Math.max(0, height) : 0;
+    const keyboardHeight = (this as any)._uiRegistry?.usesKeyboard() ? Math.max(0, height) : 0;
     if (keyboardHeight !== this.data.keyboardHeight) this.setData({ keyboardHeight });
   },
   onComposerBlur() { this.setData({ keyboardHeight: 0 }); },

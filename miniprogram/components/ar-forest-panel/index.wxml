@@ -1,0 +1,10 @@
+<view class="forest-panel" wx:if="{{active}}">
+  <view class="forest-tip">选择一条林路，在 AR 中找一块平面种树</view>
+  <scroll-view scroll-y class="forest-list">
+    <button wx:for="{{activities}}" wx:key="id" class="forest-go" data-placement="{{item.id}}" bindtap="onOpen">
+      <image class="forest-go-icon" src="/assets/forest.svg" mode="aspectFit" />
+      <text class="forest-go-name">{{item.display_name}}</text>
+      <view class="forest-go-arrow" aria-hidden="{{true}}">›</view>
+    </button>
+  </scroll-view>
+</view>

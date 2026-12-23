@@ -1,25 +1,2 @@
 page { width: 100%; height: 100%; }
 .ar-top-logo { position: fixed; top: 48rpx; left: 50%; transform: translateX(-50%); width: 500rpx; height: 500rpx; pointer-events: none; }
-
-.forest-panel { padding: 28rpx 32rpx 14rpx; }
-.forest-tip { font-size: 24rpx; line-height: 1.5; color: #bdcabd; padding-bottom: 14rpx; }
-.forest-list { max-height: 32vh; }
-.forest-list .forest-go {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 96rpx;
-  max-width: none;
-  padding: 20rpx;
-  margin-bottom: 14rpx;
-  border-radius: 18rpx;
-  background: #324539;
-  color: #ebf9e6;
-  text-align: left;
-  font-size: 30rpx;
-  font-weight: 500;
-  line-height: 1.4;
-}
-.forest-go image { flex-shrink: 0; width: 44rpx; height: 44rpx; }
-.forest-go text { flex: 1; min-width: 0; margin: 0 20rpx; overflow-wrap: anywhere; }
-.forest-go view { font-size: 36rpx; }

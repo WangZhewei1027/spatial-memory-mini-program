@@ -22,6 +22,7 @@
 - `components/xr-start` 的方法由各模块组合，每实例状态通过 `buildInitialState()` 初始化；异步加载完成后检查当前内容代次，退出时释放晚到资源。
 - 模型模板由 `ModelCache` 引用计数管理，实例清理调用 handle 的 `release()`；共享模板的物理释放由缓存负责。
 - Scene 使用保存的米制变换和共享 Core；普通地图模型归一化策略不适用于 Scene 内实例。
+- 每种活动的代码放在 `miniprogram/activities/<种类>/` 和以种类命名的组件、页面里。通用代码不写活动的名字，活动列表只经 `activities/discovery.ts` 请求；`npm test` 中的边界测试会拦下违反的改动。
 - 活动参与记录由服务端保存；本地 Storage 保留入口历史与匿名参与标识，不作为打卡完成的权威来源。
 - 实验、历史参考与临时产物集中在项目根目录 `ignore/`，位于 `miniprogramRoot` 之外。主项目直接编译、预览与上传；正式代码的运行依赖留在 `miniprogram/`。目录清单见 `ignore/README.md`。
 

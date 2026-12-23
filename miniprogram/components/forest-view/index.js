@@ -1,5 +1,5 @@
 const { THREE, createCanvasFacade, probeWebGL2, disposeRenderer } = require("../../lib/three-runtime/runtime");
-const { createViewer } = require("../xr-start/render-modules/forest-viewer");
+const { createViewer } = require("../../activities/forest/viewer");
 const { reportError } = require("../../utils/report-error");
 
 const frameInterval = 1000 / 24;

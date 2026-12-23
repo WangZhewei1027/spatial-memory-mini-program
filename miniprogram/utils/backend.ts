@@ -329,20 +329,25 @@ export function fetchScenePreview(sceneId: string, organizationId: string, suppo
   return request("/scenes/preview", "POST", { scene_id: sceneId, organization_id: organizationId, supports_vps: supportsVps });
 }
 
-/** Activities belong to the selected map deployment, independent of the asset catalog. */
-export function fetchActivities(workspaceId: string | undefined, organizationId: string): Promise<ApiResponse<unknown>> {
+/**
+ * Activities belong to the selected map deployment, independent of the asset catalog.
+ * `flags` are the capability flags of the kinds this version can show.
+ * Call this through `activities/discovery`, which also parses and orders the answers.
+ */
+export function fetchActivities(workspaceId: string | undefined, organizationId: string, flags: readonly string[] = []): Promise<ApiResponse<unknown>> {
   const workspace = workspaceId ? `workspace_id=${encodeURIComponent(workspaceId)}&` : "";
-  return request(`/activities?${workspace}organization_id=${encodeURIComponent(organizationId)}&supports_forest=1`, "GET");
+  return request(`/activities?${workspace}organization_id=${encodeURIComponent(organizationId)}${flags.map(flag => `&${flag}`).join("")}`, "GET");
 }
 
-/** Keep the anonymous device ID and any attached media out of logs and query strings. */
-export function submitForestAction(input: Record<string, unknown>): Promise<ApiResponse<unknown>> {
-  return request("/forest", "POST", input);
+/** For a feature that owns its endpoint. Keep device IDs and media in the body, out of logs and query strings. */
+export function postMiniapp<T = unknown>(path: string, input: Record<string, unknown>): Promise<ApiResponse<T>> {
+  return request(path, "POST", input);
 }
 
-export function forestMediaUrl(path: string): string {
-  const prefix = API_PREFIX + "/forest/media/";
-  return typeof path === "string" && path.startsWith(prefix) && UUID.test(path.slice(prefix.length))
+/** The absolute URL of a media file the server issued under one feature's prefix, or "" for any other path. */
+export function miniappMediaUrl(prefix: string, path: string): string {
+  const base = `${API_PREFIX}${prefix}`;
+  return typeof path === "string" && path.startsWith(base) && UUID.test(path.slice(base.length))
     ? API_BASE_URL + path : "";
 }
 

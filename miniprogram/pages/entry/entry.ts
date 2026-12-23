@@ -2,7 +2,6 @@ import {
   setConfig,
   CONFIG,
   fetchOrganizations,
-  fetchActivities,
   fetchWorkspaces,
   fetchTeamWorkspaces,
   fetchScenes,
@@ -11,8 +10,9 @@ import {
   scanHistoryKey,
   WorkspaceSummary,
 } from "../../utils/backend";
-import { parseActivityPlacements } from "../../utils/activity-state";
-import { forestUrl, scenePreviewUrl } from "../../utils/entry-navigation";
+import { requestActivities } from "../../activities/discovery";
+import { activityDefinitions, type ActivityCard } from "../../activities/registry";
+import { scenePreviewUrl } from "../../utils/entry-navigation";
 import { reportError } from "../../utils/report-error";
 import { usesSimulatedCamera } from "../../utils/camera-environment";
 
@@ -23,9 +23,9 @@ const REQUIRED_SCOPES: { scope: keyof WechatMiniprogram.AuthSetting; label: stri
 if (!usesSimulatedCamera()) REQUIRED_SCOPES.push({ scope: "scope.camera", label: "相机" });
 
 Page({
-  _forestRevision: 0,
+  _activityRevision: 0,
   data: {
-    forests: [] as { id: string; name: string; url: string }[],
+    activityCards: [] as ActivityCard[],
     title: "",
     subtitle: "",
     loaded: false,
@@ -44,26 +44,29 @@ Page({
 
   onShow() {
     this.checkPermissions();
-    void this.loadForests();
+    void this.loadActivityCards();
   },
 
-  onHide() { this._forestRevision++; },
-  onUnload() { this._forestRevision++; },
+  onHide() { this._activityRevision++; },
+  onUnload() { this._activityRevision++; },
 
   // Discovery never blocks opening AR. Ignore late results after switching maps.
-  async loadForests() {
-    const revision = ++this._forestRevision;
+  // Each kind of activity decides which of its activities get a card here.
+  async loadActivityCards() {
+    const revision = ++this._activityRevision;
     const { organizationId, workspaceId, sceneId } = CONFIG;
-    this.setData({ forests: [] });
+    this.setData({ activityCards: [] });
     if (!organizationId || sceneId) return;
     try {
-      const res = await fetchActivities(workspaceId, organizationId);
-      if (revision !== this._forestRevision || organizationId !== CONFIG.organizationId || workspaceId !== CONFIG.workspaceId || CONFIG.sceneId || res.statusCode !== 200) return;
-      const forests = parseActivityPlacements(res.data, !workspaceId)
-        .filter(item => item.type === "forest" && (!workspaceId || item.workspace_id === workspaceId))
-        .map(item => ({ id: item.id, name: item.display_name, url: forestUrl(organizationId, item) }));
-      this.setData({ forests });
-    } catch (error) { if (revision === this._forestRevision) reportError("entry.forests", error); }
+      const activities = await requestActivities(organizationId, workspaceId);
+      if (revision !== this._activityRevision || organizationId !== CONFIG.organizationId || workspaceId !== CONFIG.workspaceId || CONFIG.sceneId) return;
+      const activityCards = activityDefinitions().flatMap(definition =>
+        definition.entryCards?.(activities.filter(item => item.type === definition.type), { organizationId, workspaceId }) || []);
+      this.setData({ activityCards });
+    } catch (error) {
+      // A refusal by the server just leaves the cards out.
+      if (revision === this._activityRevision && (error as { statusCode?: number })?.statusCode === undefined) reportError("entry.activities", error);
+    }
   },
 
   /**
@@ -196,7 +199,7 @@ Page({
     if (!map || map.organization_id !== CONFIG.organizationId) return;
     setConfig({ organizationId: map.organization_id, workspaceId: map.id });
     this.setData({ loaded: false, showFooter: false });
-    void this.loadForests();
+    void this.loadActivityCards();
     void this.fetchNames();
   },
 

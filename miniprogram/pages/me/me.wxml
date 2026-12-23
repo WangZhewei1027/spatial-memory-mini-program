@@ -1,16 +1,9 @@
 <view class="tab-content">
-  <navigator url="/pages/forest/forest" class="grove-entry plant-entry" hover-class="history-row-pressed">
-    <image src="/assets/forest.svg" class="grove-mark" mode="aspectFit" />
+  <navigator wx:for="{{activityCards}}" wx:key="id" url="{{item.url}}" class="grove-entry {{item.primary ? 'plant-entry' : ''}}" hover-class="history-row-pressed">
+    <image wx:if="{{item.icon}}" src="{{item.icon}}" class="grove-mark" mode="aspectFit" />
     <view class="history-details">
-      <view class="history-name">林路 · AR 种树</view>
-      <view class="history-meta">用相机找一块平面，种下你的树</view>
-    </view>
-    <view class="list-arrow" aria-hidden="{{true}}"></view>
-  </navigator>
-  <navigator url="/pages/forest/forest?tab=mine" class="grove-entry" hover-class="history-row-pressed">
-    <view class="history-details">
-      <view class="history-name">我的林子</view>
-      <view class="history-meta {{forestNews ? 'forest-news' : ''}}">{{forestNews ? forestNews + ' 条新动态，有人回应了你' : '查看新留言和共同照料的树'}}</view>
+      <view class="history-name">{{item.title}}</view>
+      <view class="history-meta {{item.highlight ? 'card-news' : ''}}">{{item.description}}</view>
     </view>
     <view class="list-arrow" aria-hidden="{{true}}"></view>
   </navigator>

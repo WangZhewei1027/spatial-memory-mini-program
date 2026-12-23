@@ -1,8 +1,8 @@
-const { THREE } = require("../../../lib/three-runtime/runtime");
-const { disposeTree } = require("../../../lib/three-runtime/resources");
-const { createTextAsset } = require("../../../lib/three-runtime/text");
+const { THREE } = require("../../lib/three-runtime/runtime");
+const { disposeTree } = require("../../lib/three-runtime/resources");
+const { createTextAsset } = require("../../lib/three-runtime/text");
 
-const { colors: inks, shapes } = require("../../../utils/forest-state");
+const { colors: inks, shapes } = require("./state");
 const up = new THREE.Vector3(0, 1, 0);
 // The planting preview and saved trees share one silhouette.
 const height = 1.75, green = 0x71b88e;

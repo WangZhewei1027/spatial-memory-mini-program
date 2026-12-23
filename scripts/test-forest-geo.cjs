@@ -4,15 +4,15 @@ const { buildSync } = require("esbuild");
 const path = require("node:path");
 
 function load(name) {
-  const compiled = buildSync({ entryPoints: [path.join(__dirname, "../miniprogram/utils/", name + ".ts")],
+  const compiled = buildSync({ entryPoints: [path.join(__dirname, "../miniprogram/activities/forest/", name + ".ts")],
     format: "cjs", bundle: true, write: false });
   const module = { exports: {} };
   new Function("module", compiled.outputFiles[0].text)(module);
   return module.exports;
 }
 
-const { forestOffset, forestDisplacement } = load("forest-location");
-const { parseSnapshot } = load("forest-state");
+const { forestOffset, forestDisplacement } = load("location");
+const { parseSnapshot } = load("state");
 const point = { latitude: 31.2, longitude: 121.5 };
 const fix = { ...point, accuracy: 3 };
 const hit = { forward: 2, right: 1, distance: 2.5 };

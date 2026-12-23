@@ -6,8 +6,9 @@ const vm = require("node:vm");
 const { buildSync } = require("esbuild");
 
 // Exercise the real backend entry point: all data APIs and recognition must agree.
+// An activity's own endpoint goes through the same request path, so it is bundled with it.
 const code = buildSync({
-  entryPoints: [path.join(__dirname, "../miniprogram/utils/backend.ts")],
+  stdin: { contents: 'export * from "./utils/backend"; export * from "./activities/forest/api";', resolveDir: path.join(__dirname, "../miniprogram"), loader: "ts" },
   bundle: true,
   platform: "neutral",
   format: "cjs",
@@ -92,7 +93,8 @@ async function main() {
     for (const name of ["get_nearby_assets", "get_scene_asset", "get_huge_assets"]) {
       await backend.backendRpc(name, { p_workspace_id: "workspace" });
     }
-    await backend.fetchActivities("workspace", "org");
+    // Activity discovery adds the flags of the kinds this version can show.
+    await backend.fetchActivities("workspace", "org", ["supports_forest=1"]);
     await backend.fetchActivityRecords("placement", { latitude: 31, longitude: 121 }, 50);
     await backend.fetchActivityProgress("placement", "participant");
     await backend.submitActivityRecord({ placement_id: "placement" });

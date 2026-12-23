@@ -230,15 +230,15 @@ async function main() {
   } });
   const forestEntry = forests.page("entry");
   forestEntry.onShow(); await flush();
-  assert.equal(forestEntry.data.forests.length, 2);
-  assert.equal(forestEntry.data.forests[1].url, `/pages/forest/forest?organizationId=${ORG}&workspaceId=${MAP}&placementId=${SECOND}`);
+  assert.equal(forestEntry.data.activityCards.length, 2);
+  assert.equal(forestEntry.data.activityCards[1].url, `/pages/forest/forest?organizationId=${ORG}&workspaceId=${MAP}&placementId=${SECOND}`);
   forestEntry.onShow(); forestEntry.onHide(); await flush();
-  assert.equal(forestEntry.data.forests.length, 0, "late forest discovery ignored after leaving");
+  assert.equal(forestEntry.data.activityCards.length, 0, "late forest discovery ignored after leaving");
   forests.backend.setConfig({ organizationId: ORG });
   forestEntry.onShow(); await flush();
-  assert.equal(forestEntry.data.forests[0].name, "林路0 · 河岸");
-  assert.equal(forestEntry.data.forests[0].url, `/pages/forest/forest?organizationId=${ORG}&workspaceId=${MAP}&placementId=${MAP}`);
-  assert.match(fs.readFileSync(path.join(root, "pages/me/me.wxml"), "utf8"), /pages\/forest\/forest\?tab=mine/);
+  assert.equal(forestEntry.data.activityCards[0].title, "林路0 · 河岸");
+  assert.equal(forestEntry.data.activityCards[0].url, `/pages/forest/forest?organizationId=${ORG}&workspaceId=${MAP}&placementId=${MAP}`);
+  assert.match(fs.readFileSync(path.join(root, "activities/forest/definition.ts"), "utf8"), /pages\/forest\/forest\?tab=mine/);
 
   // Denied/full storage must not stop an explicit Scene preview.
   const broken = launch(new Map(), {

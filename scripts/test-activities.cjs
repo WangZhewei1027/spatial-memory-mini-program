@@ -58,8 +58,8 @@ function launch(storage = new Map()) {
   }
   const backend = load(path.join(root, "utils/backend.ts"));
   backend.setConfig({ workspaceId: uuid(900), organizationId: uuid(901) });
-  const state = load(path.join(root, "utils/activity-state.ts"));
-  const frame = { updateCompassHeading(value) { calls.headings.push(value); }, pauseRetrieval() { calls.retrieval.push("pause"); }, resumeRetrieval() { calls.retrieval.push("resume"); }, rescan() { calls.retrieval.push("rescan"); }, setNavigationTarget(value) { calls.navigation.push(value); }, showDanmakuInXR(value) { calls.danmaku.push(value); }, setRetrievalMode() {} };
+  const state = { ...load(path.join(root, "utils/activity-state.ts")), ...load(path.join(root, "activities/discovery.ts")), ...load(path.join(root, "activities/forest/participant.ts")) };
+  const frame = { updateCompassHeading(value) { calls.headings.push(value); }, pauseRetrieval() { calls.retrieval.push("pause"); }, resumeRetrieval() { calls.retrieval.push("resume"); }, rescan() { calls.retrieval.push("rescan"); }, setNavigationTarget(value) { calls.navigation.push(value); }, dispatchActivity(type, action, payload) { if (type === "danmaku" && action === "publish") calls.danmaku.push(payload.text); }, setRetrievalMode() {} };
   function page() {
     load(path.join(root, "pages/ar/ar.ts"));
     return { ...pageDefinition, data: copy(pageDefinition.data), setData(patch) { Object.assign(this.data, patch); }, selectComponent() { return frame; } };
@@ -82,7 +82,7 @@ function launch(storage = new Map()) {
     request.success({ statusCode, data });
     return request;
   }
-  return { backend, state, wx, calls, page, component, uiComponent, storage, respond, compass: (heading, ms = 0) => { sensorTime += ms; compassCallback({ direction: heading }); }, activitySource: options => load(path.join(root, "components/xr-start/render-modules/activity-source.js")).createActivitySource(options) };
+  return { backend, state, wx, calls, page, component, uiComponent, storage, respond, compass: (heading, ms = 0) => { sensorTime += ms; compassCallback({ direction: heading }); }, activitySource: options => load(path.join(root, "activities/danmaku/source.js")).createActivitySource(options) };
 }
 
 async function main() {
@@ -117,9 +117,16 @@ async function main() {
   assert.equal(first.state.withinActivityScope(ranged, at), true);
   assert.equal(first.state.withinActivityScope(ranged, { latitude: 31.3, longitude: 121.5 }), false);
   assert.throws(() => first.state.parseActivityPlacements([{ ...ranged, location: null }]), /范围/);
-  assert.throws(() => first.state.parseActivityPlacements([{ ...activity(1), points: [{ ...point(1), latitude: null }] }]), /打卡点/);
+  assert.throws(() => first.state.parseActivityPlacements([{ ...activity(1), points: [{ ...point(1), latitude: null }] }]), /点位/);
   assert.throws(() => first.state.parseActivityPlacements([{ ...activity(1), workspace_id: undefined }]), /活动格式/);
   assert.equal(first.state.parseActivityPlacements([activity(1)])[0].display_name, "Activity 1");
+  // A kind this version cannot show is left out and reported; the rest of the list still works.
+  {
+    const before = first.calls.reports.length;
+    const mixed = first.state.parseActivityPlacements([activity(1), { ...activity(2), type: "treasure_hunt", config: "anything" }, { ...activity(3), type: "treasure_hunt" }]);
+    assert.deepEqual(copy(mixed.map((item) => item.id)), [activity(1).id]);
+    assert.deepEqual(copy(first.calls.reports.slice(before)), [{ source: "activities.unknownType", message: "未知的活动类型：treasure_hunt" }]);
+  }
   const sharedMaps = [activity(1), { ...activity(2), activity_id: activity(1).activity_id, name: activity(1).name }];
   assert.deepEqual(copy(first.state.parseActivityPlacements(sharedMaps, true).map((item) => item.display_name)), ["Activity 1 · Map 1", "Activity 1 · Map 2"]);
   const sharedShop = activity(3, "shop_checkin", [point(1), point(2)]);
@@ -145,14 +152,16 @@ async function main() {
     assert.deepEqual(copy(session.state.parseActivityPlacements([forest])[0].points[0].forest), pointConfig);
     assert.equal(page.data.forestActivities[0].points, undefined, "the AR menu does not copy all site details to WXML");
     assert.ok(page.data.bottomNavItems.some(item => item.key === "forest"));
-    page.onForestOpen({ currentTarget: { dataset: { placement: uuid(3) } } });
-    page.onForestOpen({ detail: { placementId: forest.id, treeId: uuid(7) } });
+    // The panel's list and a tapped tree both send this kind's "open" action.
+    const openForest = payload => page.onModuleAction({ detail: { moduleId: "forest", action: "open", payload } });
+    openForest({ placementId: uuid(3) });
+    openForest({ placementId: forest.id, treeId: uuid(7) });
     assert.deepEqual(session.calls.urls, [
       `/pages/forest/forest?organizationId=${uuid(901)}&workspaceId=${uuid(900)}&placementId=${uuid(3)}`,
       `/pages/forest/forest?organizationId=${uuid(901)}&workspaceId=${uuid(900)}&placementId=${uuid(2)}&treeId=${uuid(7)}`,
     ]);
     page.applyActivities([], session.state.nextActivityDiscoverySequence());
-    page.onForestOpen({ detail: { placementId: forest.id, treeId: uuid(8) } });
+    openForest({ placementId: forest.id, treeId: uuid(8) });
     assert.equal(session.calls.urls.length, 2, "a paused placement cannot open from a stale tap");
     assert.equal(page.data.bottomNavItems.length, 0);
     session.backend.setConfig({ organizationId: uuid(901) });
@@ -162,7 +171,7 @@ async function main() {
     page.onPanelChange({ detail: { id: "forest" } });
     assert.equal(session.calls.urls.at(-1), `/pages/forest/forest?organizationId=${uuid(901)}&workspaceId=${uuid(900)}&placementId=${uuid(2)}`);
     session.backend.setConfig({ organizationId: uuid(903) });
-    page.onForestOpen({ detail: { placementId: forest.id } });
+    openForest({ placementId: forest.id });
     assert.equal(session.calls.urls.length, 3, "a stale card cannot be reopened in a different team");
     console.log("PASS 林路 activity parsing, map/team placements, AR deep link and paused entries");
   }

@@ -32,7 +32,7 @@ export const sensorMethods = {
             this.setData({
               location: this._buildLocation(res),
             });
-            this.refreshCanSubmit();
+            this.onActivityContextChange();
             this.syncUI();
           };
           wx.onLocationChange((this as any)._locationListener);
@@ -103,7 +103,7 @@ export const sensorMethods = {
         this.setData({
           location: this._buildLocation(res),
         });
-        this.refreshCanSubmit();
+        this.onActivityContextChange();
         this.syncUI();
       },
       fail: () => {

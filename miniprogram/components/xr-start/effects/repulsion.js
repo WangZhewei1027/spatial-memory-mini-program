@@ -1,7 +1,7 @@
 /**
  * 通用斥力模块：nodeList 中所有已落位的素材节点之间互相排斥。
- * 覆盖所有素材类型（text / model / image / audio / video / danmaku）。
- * 跳过手动固定落点的树和仍在飞行动画中的弹幕节点。
+ * 覆盖所有素材类型（text / model / image / audio / video），活动图层也可以复用。
+ * 跳过手动固定落点的节点和仍在飞行动画中的节点（flyingEntries）。
  *
  * 性能约定（每帧路径，禁止分配）：
  *   - Transform 用 _registerNode 时缓存的 entry.trs，不做每帧 getComponent。
@@ -35,8 +35,8 @@ module.exports = function (XR_CONFIG) {
         offArr = this._repOff = [];
       }
 
-      // 飞行中的弹幕节点跳过（通常为空，为空时不做任何集合构建）
-      const flying = this.flyingDanmakus;
+      // 飞行中的节点跳过（通常为空，为空时不做任何集合构建）
+      const flying = this.flyingEntries;
       const hasFlying = flying && flying.length > 0;
 
       let n = 0;

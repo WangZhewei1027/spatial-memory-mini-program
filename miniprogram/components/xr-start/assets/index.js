@@ -107,7 +107,7 @@ module.exports = function (XR_CONFIG) {
         return;
       }
 
-      // 1. diff 去重：跳过在场的 assetId + 处于消失冷却期的（防短距离重复弹幕）
+      // 1. diff 去重：跳过在场的 assetId + 处于消失冷却期的（防短距离重复出现）
       const cachedIds = new Set();
       for (const entry of this.nodeList) {
         if (entry.assetId !== null) cachedIds.add(entry.assetId);

@@ -1,6 +1,6 @@
-const { THREE } = require("../../../lib/three-runtime/runtime");
-const { createTree, disposeForestNode } = require("./forest-tree");
-const { createOrbit } = require("./forest-orbit");
+const { THREE } = require("../../lib/three-runtime/runtime");
+const { createTree, disposeForestNode } = require("./tree");
+const { createOrbit } = require("./orbit");
 
 // The tree detail canvas and the standalone demo share the same perspective,
 // lighting, manual turntable, and orbit. The AR cameras supply their own pose.
