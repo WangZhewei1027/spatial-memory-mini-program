@@ -5,7 +5,7 @@ const { fetchScenePreview } = require("../../../miniprogram/utils/backend");
 const { verifyScenePlayer } = require("./scene-checks");
 const { stressScene } = require("./scene-stress");
 const { visualProbe } = require("./scene-visual-probe");
-const { sceneFarPlane } = require("../../../miniprogram/lib/three-runtime/camera-clipping");
+const { sceneFarPlane } = require("../../../miniprogram/lib/shared/scene-player");
 
 Page({
   data: { enabled: false, sceneId: "", organizationId: "", busy: false, loaded: false, status: "初始化…", report: "", playback: "" },
@@ -107,7 +107,7 @@ Page({
       this._camera.lookAt(center);
       const probe = visualProbe(manifest);
       if (typeof preview.seek === "function") preview.seek(probe.time);
-      this._camera.far = sceneFarPlane(this._camera, this._scene);
+      this._camera.far = sceneFarPlane(this._camera, this._scene, 300);
       this._camera.updateProjectionMatrix();
       this._renderer.render(this._scene, this._camera);
       if (this._shaderError) throw new Error(this._shaderError);
@@ -131,7 +131,7 @@ Page({
       const dt = this._lastFrame == null ? 0 : Math.max(0, (time - this._lastFrame) / 1000);
       this._lastFrame = time;
       if (!this.data.busy) this._player?.update(dt);
-      this._camera.far = sceneFarPlane(this._camera, this._scene);
+      this._camera.far = sceneFarPlane(this._camera, this._scene, 300);
       this._camera.updateProjectionMatrix();
       this._renderer.render(this._scene, this._camera);
       if (time - (this._lastStatus || 0) > 250) {

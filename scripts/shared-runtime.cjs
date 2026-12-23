@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const PACKAGES = ['scene-core', 'scene-lighting', 'scene-player'];
+const PACKAGES = ['scene-core', 'scene-lighting', 'scene-player', 'ar-runtime'];
 const snapshot = path.join(root, 'vendor/shared');
 const manifestPath = path.join(snapshot, 'manifest.json');
 const defaultSource = path.resolve(root, '../spatial-memory');

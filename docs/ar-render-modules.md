@@ -1,6 +1,6 @@
 # AR 渲染模块与独立 Layer
 
-`lib/three-runtime/render-layers.js` 管理注册、生命周期、异步代次、节点所有权和逐层合成。`ARRuntime` 仍只创建一个 Canvas、WebGLRenderer 和 VisionKit 会话；渲染器不识别具体业务模块。装配入口为 `components/xr-start/render-modules/index.js`，与页面 UI 注册表分别管理 3D 内容和 WXML slots。
+渲染层、相机会话和帧循环来自 Web 仓库的共享包 `ar-runtime`（本仓库的 `lib/shared/ar-runtime.js`），手机网页和 iOS 使用同一份实现；`lib/three-runtime/` 下的同名文件只负责接入 VisionKit。`RenderLayers` 管理注册、生命周期、异步代次、节点所有权和逐层合成。`ARRuntime` 仍只创建一个 Canvas、WebGLRenderer 和 VisionKit 会话；渲染器不识别具体业务模块。装配入口为 `components/xr-start/render-modules/index.js`，与页面 UI 注册表分别管理 3D 内容和 WXML slots。
 
 ## 当前模块
 

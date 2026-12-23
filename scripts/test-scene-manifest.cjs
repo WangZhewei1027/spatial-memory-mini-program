@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { validateManifest } = require('../miniprogram/lib/scene-runtime/manifest');
 const { THREE } = require('../miniprogram/lib/three-runtime/runtime');
-const { sceneFarPlane } = require('../miniprogram/lib/three-runtime/camera-clipping');
+const { sceneFarPlane } = require('../miniprogram/lib/shared/scene-player');
 const { syncVKCamera } = require('../miniprogram/lib/three-runtime/vk-renderer');
 
 const base = id => ({ id, position: [1000, -1000, 0], rotation: [200, -200, 0], scale: [.00001, 200, 1], animation: null });

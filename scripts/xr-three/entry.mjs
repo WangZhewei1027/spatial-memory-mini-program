@@ -17,3 +17,4 @@ export function decodeUTF8(bytes) { return new TextDecoder().decode(bytes); }
 // They are bundled here so the mini program carries exactly one copy of Three.
 export { createSceneLighting, renderSceneContent, DEFAULT_SCENE_LIGHTING, lightingIssues, createTextTexture } from '../../vendor/shared/scene-lighting/index.js';
 export * as ScenePlayer from '../../vendor/shared/scene-player/index.js';
+export * as AR from '../../vendor/shared/ar-runtime/index.js';

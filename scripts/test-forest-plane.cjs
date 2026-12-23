@@ -4,9 +4,7 @@ const fs = require("node:fs"), path = require("node:path"), vm = require("node:v
 const { transformSync } = require("esbuild");
 const root = path.resolve(__dirname, "../miniprogram");
 const lib = path.join(root, "lib/three-runtime");
-const runtime = require(path.join(lib, "runtime"));
-const renderer = require(path.join(lib, "vk-renderer"));
-const { THREE } = runtime;
+const { THREE } = require(path.join(lib, "runtime"));
 const draft = { title: "第一棵树", author: { code: "雨林", shape: "oval", color: "jade" }, species: "question" };
 const hit = (x = 0, y = 0, z = -3) => ({ transform: new THREE.Matrix4().makeTranslation(x, y, z).elements });
 
@@ -25,6 +23,7 @@ function grove() {
 
 // Substitute the native device and GPU only. Use the real VK wrapper, pose
 // sync, layer registry, component, procedural tree, raycasting and disposal.
+// The shared runtime is loaded inside the test's context, so it runs on the fake clock.
 function fixture(options = {}) {
   const events = [], calls = [], sessions = [];
   const camera = new THREE.PerspectiveCamera(70, .5, .01, 300);
@@ -68,10 +67,7 @@ function fixture(options = {}) {
   let def;
   const env = vm.createContext({ wx, clearTimeout, setTimeout, console, Component(d) { def = d; },
     Date: class extends Date { static now() { return state.now; } } });
-  const cache = new Map([
-    [path.join(lib, "runtime"), { ...runtime, probeWebGL2() {}, THREE: { ...THREE, WebGLRenderer: Renderer } }],
-    [path.join(lib, "vk-renderer"), { ...renderer, createCameraBackground: () => ({ draw: () => true, dispose() {} }) }],
-  ]);
+  const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file);
     const ts = fs.existsSync(file + ".ts"), mod = { exports: {} };
@@ -82,6 +78,14 @@ function fixture(options = {}) {
     cache.set(file, mod.exports);
     return mod.exports;
   }
+  const { ARRuntime } = load(path.join(lib, "ar-runtime"));
+  cache.set(path.join(lib, "ar-runtime"), { ARRuntime: class extends ARRuntime {
+    constructor(canvas, settings) {
+      super(canvas, { ...settings, platform: {
+        probe() {}, createRenderer: () => new Renderer(), createBackground: () => ({ draw: () => true, dispose() {} }),
+      } });
+    }
+  } });
   load(path.join(root, "components/forest-plane/index"));
   const host = {
     ...def.methods, data: { draft, active: true, committed: false, busy: false },
@@ -199,7 +203,7 @@ test("Only fresh horizontal hits within eight metres allow center or touch place
   assert.deepEqual(calls.at(-1), [.25, .75]);
   assert.equal(events.at(-1).phase, "placed");
   tick();
-  assert.deepEqual(host._plane.preview.node.position.toArray(), [1, 0, -2]);
+  assert.deepEqual([...host._plane.preview.node.position.toArray()], [1, 0, -2]);
   assert.equal(host._plane.preview.node.getObjectByName("branches").isInstancedMesh, true);
   const count = events.length;
   state.hits = [hit()];
@@ -209,7 +213,7 @@ test("Only fresh horizontal hits within eight metres allow center or touch place
   tap({ x: 120, y: 300 });
   assert.deepEqual(calls.at(-1), [.4, .5]);
   tick();
-  assert.deepEqual(host._plane.preview.node.position.toArray(), [0, 0, -3]);
+  assert.deepEqual([...host._plane.preview.node.position.toArray()], [0, 0, -3]);
   host.reset();
   assert.equal(host.getPlacement(), null);
   assert.equal(host._plane.marker.visible, false);
@@ -235,7 +239,7 @@ test("Native plane transforms may scale each axis but must preserve a right-hand
     tick();
     assert.equal(host.lockCenter(), true);
     tick();
-    assert.deepEqual(host._plane.preview.node.position.toArray(), [1, 0, -2]);
+    assert.deepEqual([...host._plane.preview.node.position.toArray()], [1, 0, -2]);
     assert.ok(Math.abs(host._plane.locked.normal.y - Math.cos(.1)) < 1e-6);
     assert.ok(Math.abs(host.getPlacement().distance - Math.sqrt(6)) < 1e-6);
     host.reset();
@@ -259,7 +263,7 @@ test("A locked tree keeps its world coordinates while the offset follows the liv
   tick();
   assert.ok(Math.abs(host.getPlacement().forward - .5) < 1e-6);
   assert.ok(Math.abs(host.getPlacement().right + 2) < 1e-6);
-  assert.deepEqual(host._plane.preview.node.position.toArray(), [1, 0, -2]);
+  assert.deepEqual([...host._plane.preview.node.position.toArray()], [1, 0, -2]);
   assert.equal(host._plane.preview.node.scale.x, scale);
   camera.position.x = 11;
   tick();
